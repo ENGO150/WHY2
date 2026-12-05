@@ -36,16 +36,28 @@ DOCS_RS=1 RUSTDOCFLAGS="--html-in-header $PWD/chat/docs-header.html" \
 
 ## Code style
 
-- Use Allman braces and four-space indentation. Standard `cargo fmt` and `rustfmt`
-  conflict with the repository formatting.
-- Import types or modules and call functions and constants through their modules.
-  Put import braces on their own lines when there are more than two items or any
-  item has a nested path.
-- Keep inline comments to a few uppercase words that say what the code does.
-  Use aligned inline comments beside constants, as in the surrounding `consts.rs`.
+- Use four spaces for indentation and Allman braces. Apply the same layout
+  to multiline parenthesized lists. In a multiline function signature, put
+  `(` below the function name and start the closing line with `)`, aligned
+  with `(`. The return type follows `)` on that line.
+  Wrap long lines where it improves readability. Disable standard `cargo fmt`,
+  `rustfmt`, and editor auto-formatting that conflicts with this style.
+- Import types or modules and use their short paths at call sites, such as
+  `use std::env;` with `env::var(...)`. A group of up to two simple items can
+  stay inline as `use a::{ b, c };`. Use multiline braces for three or more
+  items or for any nested path, including a two-item group like
+  `use a::{ b, c::d };`. Put one item per line with a trailing comma.
+- Use blank lines to group steps within functions. Use short uppercase section
+  headers and implementation comments such as `//STRUCTS` and `//BAN USER`.
+  Keep implementation comments to one line of a few words describing what the
+  code does. Match the surrounding comment density. Use `//!` and `///` for
+  module and item documentation.
 - Group tunable values in the relevant `consts.rs`. Keep format markers,
   platform identifiers, lookup tables, and bundled assets beside their code.
+  Give constants brief, aligned uppercase comments.
 - Leave commits to the user unless requested. Do not push.
+  Use short, lowercase imperative subjects without scope prefixes and split
+  larger changes by subsystem or purpose.
 
 ## Core invariants
 
