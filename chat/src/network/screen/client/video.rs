@@ -198,6 +198,7 @@ fn plane_texture(device: &Device, label: &str, width: u32, height: u32) -> Textu
         format: TextureFormat::R8Unorm,
         usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
         view_formats: &[],
+        texture_binding_view_dimension: None,
     })
 }
 

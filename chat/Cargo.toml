@@ -53,9 +53,9 @@ wincode = { version = "0.6.3", features = ["derive"], optional = true }
 dirs = { version = "7.0.0", optional = true }
 p521 = { version = "0.14.0", features = ["ecdh", "ecdsa", "pkcs8", "getrandom"], optional = true }
 ml-kem = { version = "0.3.4", features = ["getrandom"], optional = true }
-ureq = { version = "3.5.2", default-features = false, features = ["rustls"], optional = true }
+ureq = { version = "3.6.0", default-features = false, features = ["rustls"], optional = true }
 semver = { version = "1.0.28", optional = true }
-toml_edit = { version = "0.25.20", optional = true }
+toml_edit = { version = "0.25.21", optional = true }
 hkdf = { version = "0.13.0", optional = true }
 tokio-socks = { version = "0.5.3", optional = true }
 dashmap = { version = "6.2.1", optional = true }
@@ -69,7 +69,7 @@ ratatui = { version = "0.30.2", optional = true, default-features = false, featu
 unicode-width = { version = "0.2.3", optional = true }
 chrono = { version = "0.4.45", optional = true, default-features = false, features = ["clock"] }
 base64 = { version = "0.23.1", optional = true }
-ratatui-image = { version = "11.1.0", optional = true, default-features = false, features = ["crossterm"] }
+ratatui-image = { version = "12.0.0", optional = true, default-features = false, features = ["crossterm"] }
 image = { version = "0.25.10", optional = true, default-features = false, features = [
     "bmp", "dds", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "webp",
 ] }
@@ -88,14 +88,14 @@ mp4 = { version = "0.14.0", optional = true }
 
 # SCREEN SHARE (CLIENT SPECIFIC)
 winit = { version = "0.30.13", optional = true }
-xcap = { version = "0.9.10", default-features = false, optional = true }
-wgpu = { version = "30.0.2", optional = true }
+xcap = { version = "0.9.11", default-features = false, optional = true }
+wgpu = { version = "31.0.1", optional = true }
 pollster = { version = "1.0.3", optional = true }
 openh264 = { version = "0.9.10", optional = true }
 
 # CHAT (SERVER SPECIFIC)
 serde = { version = "1.0.229", features = ["derive"], optional = true }
-hyper = { version = "1.12.0", features = ["server", "http1"], optional = true }
+hyper = { version = "1.13.0", features = ["server", "http1"], optional = true }
 hyper-util = { version = "0.1.21", features = ["tokio"], optional = true }
 http-body-util = { version = "0.1.5", optional = true }
 multer = { version = "3.1.0", optional = true }
@@ -209,7 +209,7 @@ objc2-core-video = { version = "0.3.2", optional = true, default-features = fals
 objc2-video-toolbox = { version = "0.3.2", optional = true, default-features = false, features = ["std", "VTCompressionProperties", "VTCompressionSession", "VTErrors", "VTSession", "objc2-core-media", "objc2-core-video"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62.2", optional = true, features = [
+windows = { version = "0.101.0", optional = true, features = [
     "Win32_Foundation",
     "Win32_Media_MediaFoundation",
     "Win32_System_Com",
@@ -220,7 +220,7 @@ windows = { version = "0.62.2", optional = true, features = [
 [target.'cfg(target_os = "linux")'.dependencies]
 libwayshot = { version = "0.10.0", default-features = false, optional = true }
 pipewire = { version = "0.10.1", optional = true }
-zbus = { version = "6.5.0", optional = true }
+zbus = { version = "6.6.0", optional = true }
 rustix = { version = "1.1.6", features = ["fs"], optional = true }
 memmap2 = { version = "0.9.12", optional = true }
 ash = { version = "0.38.0", default-features = false, features = ["loaded", "std"], optional = true }
