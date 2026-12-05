@@ -123,7 +123,8 @@ async fn multipart(body: Incoming, boundary: String) -> Result<(Value, Vec<Attac
     let file_limit = limits.file.min(limits.attachment).min(chat_consts::MAX_INLINE_ATTACHMENT_SIZE as u64);
     let form_limit = (chat_consts::MAX_INLINE_ATTACHMENT_SIZE + consts::MAX_JSON_BYTES) as u64;
     let constraints = Constraints::new().size_limit(SizeLimit::new()
-        .whole_stream(form_limit).per_field(file_limit).for_field("payload_json", consts::MAX_JSON_BYTES as u64));
+        .whole_stream(form_limit).per_field(file_limit)
+        .for_field(consts::PAYLOAD_JSON_FIELD, consts::MAX_JSON_BYTES as u64));
 
     //READ THE FORM
     let mut form = Multipart::with_constraints(body.into_data_stream(), boundary, constraints);
@@ -134,7 +135,7 @@ async fn multipart(body: Incoming, boundary: String) -> Result<(Value, Vec<Attac
     while let Some(field) = form.next_field().await.map_err(multipart_error)?
     {
         //READ THE JSON PART
-        if field.name() == Some("payload_json")
+        if field.name() == Some(consts::PAYLOAD_JSON_FIELD)
         {
             if payload.is_some()
             {
@@ -165,7 +166,9 @@ async fn multipart(body: Incoming, boundary: String) -> Result<(Value, Vec<Attac
 
         //CLEAN THE FILENAME
         let filename: String = filename.rsplit(['/', '\\']).next().unwrap_or_default()
-            .chars().filter(|character| !character.is_control()).take(255).collect();
+            .chars().filter(|character| !character.is_control())
+            .take(chat_consts::MAX_ATTACHMENT_FILENAME_CHARS).collect();
+
         //READ THE FILE
         let data = field.bytes().await.map_err(multipart_error)?;
         if data.is_empty()
@@ -218,10 +221,10 @@ fn gitlab_push(payload: &Value) -> Option<String>
     }
 
     //IDENTIFY THE BRANCH
-    let reference = gitlab_line(&payload["ref"], 96)?;
+    let reference = gitlab_line(&payload["ref"], consts::MAX_GITLAB_REF_BYTES)?;
     let branch = reference.strip_prefix("refs/heads/").unwrap_or(&reference);
-    let project = gitlab_line(&payload["project"]["path_with_namespace"], 96)
-        .or_else(|| gitlab_line(&payload["project"]["name"], 96));
+    let project = gitlab_line(&payload["project"]["path_with_namespace"], consts::MAX_GITLAB_PROJECT_BYTES)
+        .or_else(|| gitlab_line(&payload["project"]["name"], consts::MAX_GITLAB_PROJECT_BYTES));
 
     //CHECK THE REVISIONS
     let before = gitlab_sha(&payload["before"]);
@@ -248,7 +251,8 @@ fn gitlab_push(payload: &Value) -> Option<String>
     //ADD THE PUSH DETAILS
     let commits = payload["commits"].as_array().map(Vec::as_slice).unwrap_or_default();
     let count = payload["total_commits_count"].as_u64().unwrap_or(commits.len() as u64);
-    let pusher = gitlab_line(&payload["user_username"], 48).or_else(|| gitlab_line(&payload["user_name"], 48));
+    let pusher = gitlab_line(&payload["user_username"], consts::MAX_GITLAB_ACTOR_BYTES)
+        .or_else(|| gitlab_line(&payload["user_name"], consts::MAX_GITLAB_ACTOR_BYTES));
     let commits_label = if count == 1 { "commit" } else { "commits" };
 
     lines.push(match pusher
@@ -261,8 +265,9 @@ fn gitlab_push(payload: &Value) -> Option<String>
     let mut shown = 0;
     for commit in commits.iter().filter(|commit| commit.is_object()).take(consts::MAX_GITLAB_COMMITS)
     {
-        let title = gitlab_line(&commit["title"], 120).or_else(||
-            gitlab_line(&commit["message"], 120)).unwrap_or_else(|| "Untitled commit".to_owned());
+        let title = gitlab_line(&commit["title"], consts::MAX_GITLAB_TITLE_BYTES)
+            .or_else(|| gitlab_line(&commit["message"], consts::MAX_GITLAB_TITLE_BYTES))
+            .unwrap_or_else(|| "Untitled commit".to_owned());
         let hash = gitlab_sha(&commit["id"]).map_or("", |sha| &sha[..8]);
         let mut line = if hash.is_empty()
         {
@@ -272,7 +277,7 @@ fn gitlab_push(payload: &Value) -> Option<String>
             format!("- {hash} {title}")
         };
 
-        if let Some(author) = gitlab_line(&commit["author"]["name"], 48)
+        if let Some(author) = gitlab_line(&commit["author"]["name"], consts::MAX_GITLAB_ACTOR_BYTES)
         {
             line.push_str(&format!(" — {author}"));
         }

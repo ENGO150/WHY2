@@ -25,6 +25,7 @@ pub(super) const MAX_CONNECTIONS: usize        = 32;                        //CO
 pub(super) const CONNECTION_TIMEOUT: Duration  = Duration::from_secs(15);   //HTTP CONNECTION DEADLINE
 
 //PAYLOAD
+pub(super) const PAYLOAD_JSON_FIELD: &str      = "payload_json";            //MULTIPART JSON FIELD
 pub(super) const MAX_JSON_BYTES: usize         = 64 * 1024;                 //JSON BODY LIMIT
 pub(super) const MAX_FILES: usize              = 10;                        //FILES PER REQUEST
 pub(super) const MAX_TEXT_MESSAGES: usize      = 16;                        //MESSAGES PER REQUEST
@@ -32,3 +33,7 @@ pub(super) const MAX_TEXT_MESSAGES: usize      = 16;                        //ME
 //GITLAB
 pub(super) const MAX_GITLAB_COMMITS: usize     = 10;                        //COMMITS SHOWN PER PUSH
 pub(super) const MAX_GITLAB_LINK_BYTES: usize  = 2048;                      //LONGEST GITLAB LINK
+pub(super) const MAX_GITLAB_PROJECT_BYTES: usize = 96;                        //PROJECT NAME LIMIT
+pub(super) const MAX_GITLAB_REF_BYTES: usize   = 96;                        //GIT REF LIMIT
+pub(super) const MAX_GITLAB_ACTOR_BYTES: usize = 48;                        //AUTHOR OR PUSHER LIMIT
+pub(super) const MAX_GITLAB_TITLE_BYTES: usize = 120;                       //COMMIT TITLE LIMIT

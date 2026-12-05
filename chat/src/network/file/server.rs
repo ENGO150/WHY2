@@ -572,7 +572,7 @@ pub async fn download
         {
             let media = voice.map_or(MessageMedia::File(final_hash), MessageMedia::Voice);
             let filename: String = filename.to_string_lossy().chars()
-                .filter(|character| !character.is_control()).take(255).collect();
+                .filter(|character| !character.is_control()).take(consts::MAX_ATTACHMENT_FILENAME_CHARS).collect();
             let filename = if filename.trim().is_empty() { "unnamed_file".to_owned() } else { filename };
 
             log::info!("Upload done ({final_size} bytes, {}): {peer_addr}", kind.name());

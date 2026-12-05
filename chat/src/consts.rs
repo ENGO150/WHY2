@@ -125,6 +125,7 @@ pub const ACCEPT_RETRY_DELAY: u64      = 100;                                   
 /// Capacity of the channel carrying client events to the UI.
 pub const EVENT_CHANNEL_BOUND: usize   = 1024;                                        //CLIENT UI EVENT BUFFER
 
+pub const MAX_WEBHOOK_NAME_BYTES: usize = 32;                                       //WEBHOOK NAME LIMIT
 pub const WEBHOOK_BIND_KEY: &str       = "webhook_bind";                              //WEBHOOK LISTENER ADDRESS
 pub const WEBHOOK_PUBLIC_URL_KEY: &str = "webhook_public_url";                        //WEBHOOK PUBLIC ORIGIN
 
@@ -218,6 +219,9 @@ pub const TYPING_TIMEOUT: Duration         = Duration::from_secs(6);            
 
 /// Largest packet accepted on the file and screen side channels.
 pub const MAX_AUXILIARY_PACKET_SIZE: usize = UPLOAD_CHUNK_SIZE * 2;                   //FILE/SCREEN SIDE CHANNELS (2MB)
+/// Maximum filename length for a chat attachment.
+#[cfg(feature = "server")]
+pub const MAX_ATTACHMENT_FILENAME_CHARS: usize = 255;                               //ATTACHMENT NAME LIMIT
 /// Largest inline attachment, with room for packet metadata and encryption overhead.
 #[cfg(feature = "server")]
 pub const MAX_INLINE_ATTACHMENT_SIZE: usize = 12 * MEGABYTE;
