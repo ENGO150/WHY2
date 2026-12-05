@@ -186,6 +186,8 @@ pub enum Subcommand
     PardonIp, //LIFT AN IP BAN
     /// Says something as the server.
     Say,      //SAY AS SERVER
+    /// Manages lobby webhooks.
+    Webhook,
     /// Sets a user's role.
     Role,     //SET A USER'S ROLE
     /// Opens the server configuration.
@@ -217,6 +219,8 @@ pub enum ArgValues
     Roles,    //A SERVER ROLE, BY THE NAME BOTH SIDES KNOW IT BY (role::Role)
     /// `true` or `false`.
     Bools,    //true OR false
+    /// A webhook management action.
+    WebhookActions,
 }
 
 //STRUCTS
@@ -403,6 +407,31 @@ pub const SERVER_SUBCOMMANDS: &[SubcommandInfo] =
             },
         ],
         description: "command.server.say.description",
+    },
+
+    SubcommandInfo
+    {
+        subcommand: Subcommand::Webhook,
+        triggers: &[ "WEBHOOK" ],
+        minimal_role: Role::Owner,
+        args:
+        &[
+            CommandArg
+            {
+                name: "arg.action",
+                description: "command.server.webhook.args.action",
+                required: true,
+                values: ArgValues::WebhookActions,
+            },
+            CommandArg
+            {
+                name: "arg.name",
+                description: "command.server.webhook.args.name",
+                required: false,
+                values: ArgValues::Free,
+            },
+        ],
+        description: "command.server.webhook.description",
     },
 
     SubcommandInfo
