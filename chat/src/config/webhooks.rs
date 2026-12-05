@@ -44,14 +44,6 @@ pub(crate) struct Hook
     pub(crate) token_hash: String,
 }
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum StoredHooks
-{
-    List(Vec<Hook>),
-    Single(Hook),
-}
-
 //TYPES
 pub(crate) type Hooks = BTreeMap<String, Vec<Hook>>;
 
@@ -67,26 +59,19 @@ pub(crate) fn load() -> io::Result<Hooks>
 {
     //READ THE REGISTRY
     let path = super::config_path(consts::SERVER_WEBHOOKS_CONFIG);
-    let stored: BTreeMap<String, StoredHooks> = match fs::read_to_string(&path)
+    let hooks: Hooks = match fs::read_to_string(&path)
     {
         Ok(data) => de::from_str(&data)
             .map_err(|_| Error::new(ErrorKind::InvalidData, "invalid webhook registry TOML"))?,
-        Err(error) if error.kind() == ErrorKind::NotFound => BTreeMap::new(),
+        Err(error) if error.kind() == ErrorKind::NotFound => Hooks::new(),
         Err(error) => return Err(error),
     };
 
     //VALIDATE THE HOOKS
     let mut ids = BTreeSet::new();
-    let mut hooks = BTreeMap::new();
-    for (name, entry) in stored
+    for (name, entries) in &hooks
     {
-        let entries = match entry
-        {
-            StoredHooks::List(entries) => entries,
-            StoredHooks::Single(hook) => vec![hook],
-        };
-
-        if !valid_name(&name) || entries.is_empty() || entries.iter().any(|hook|
+        if !valid_name(name) || entries.is_empty() || entries.iter().any(|hook|
         {
             hook.id == 0 ||
                 hook.id > i64::MAX as u64 ||
@@ -97,8 +82,6 @@ pub(crate) fn load() -> io::Result<Hooks>
         {
             return Err(Error::new(ErrorKind::InvalidData, "invalid webhook registry"));
         }
-
-        hooks.insert(name, entries);
     }
 
     Ok(hooks)

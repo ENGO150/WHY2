@@ -315,9 +315,6 @@ pub fn init_config() //INITIALIZE CONFIG FILES
             let mut config = Cursor::new(get_config());
             io::copy(&mut config, &mut config_file).expect("Failed writing to config file");
         }
-
-        #[cfg(feature = "server")]
-        settings::install_webhook_defaults(&config_path);
     }
 
     let runtime_paths =

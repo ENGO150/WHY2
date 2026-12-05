@@ -64,7 +64,7 @@ pub const SERVER_USERS_CONFIG: &str    = "/server_users.toml";                  
 pub const SERVER_BANS_CONFIG: &str     = "/server_bans.toml";                         //SERVER BANS CONFIG FILE
 /// Lobby webhook registry.
 pub const SERVER_WEBHOOKS_CONFIG: &str = "/server_webhooks.toml";                     //WEBHOOK REGISTRY FILE
-/// Display label for webhook authors and marker in format 7 history.
+/// Display label for webhook authors.
 #[cfg(feature = "server")]
 pub(crate) const WEBHOOK_AUTHOR_PREFIX: &str = "[Webhook] ";                         //WEBHOOK AUTHOR LABEL
 /// Encrypted lobby message history (`config::messages`).

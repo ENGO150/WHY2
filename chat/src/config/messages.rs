@@ -94,26 +94,6 @@ struct Record //ONE MESSAGE RECORD
     webhook: bool,            //POSTED BY A WEBHOOK
 }
 
-/// Lobby record from history format 7.
-#[derive(SchemaWrite, SchemaRead, Clone)]
-struct RecordV7
-{
-    /// Server-assigned message id.
-    id: u64,
-    /// Author's username.
-    username: String,
-    /// Message text, or the filename of an attachment.
-    text: String,
-    /// Hash of the stored attachment, if this is one.
-    attachment: Option<[u8; 32]>,
-    timestamp: Option<u64>,   //UNIX SECONDS
-    reply: Option<u64>,       //ID OF THE MESSAGE REPLIED TO
-    hearts: Vec<String>,      //USERNAMES THAT HEARTED IT
-    edited: bool,             //CHANGED SINCE SENT
-    voice: Option<VoiceNote>, //THE CLIP OF A VOICE MESSAGE
-    pinned: bool,             //PINNED BY A MODERATOR
-}
-
 /// The stored records and the next message id.
 struct History //THE RECORDS AND THE NEXT ID
 {
@@ -140,7 +120,6 @@ pub struct Page
 //CONSTS
 /// Marker at the start of the current file format.
 const MAGIC: &[u8; 8] = b"WHY2MSG\x08"; //FORMAT MARKER
-const MAGIC_V7: &[u8; 8] = b"WHY2MSG\x07"; //PREVIOUS FORMAT
 
 //GLOBAL VARIABLES
 /// The in-memory history, loaded from disk on first touch.
@@ -155,35 +134,6 @@ impl Record
     fn stored(&self) -> Option<[u8; 32]> //THE FILE IN server_images/ IT NAMES
     {
         self.attachment.or(self.voice.as_ref().map(|voice| voice.hash))
-    }
-}
-
-impl From<RecordV7> for Record
-{
-    fn from(record: RecordV7) -> Self
-    {
-        //RECOVER LEGACY WEBHOOK AUTHORS
-        let mut username = record.username;
-        let webhook = if let Some(name) = username.strip_prefix(consts::WEBHOOK_AUTHOR_PREFIX)
-        {
-            username = name.to_owned();
-            true
-        } else { false };
-
-        Self
-        {
-            id: record.id,
-            username,
-            text: record.text,
-            attachment: record.attachment,
-            timestamp: record.timestamp,
-            reply: record.reply,
-            hearts: record.hearts,
-            edited: record.edited,
-            voice: record.voice,
-            pinned: record.pinned,
-            webhook,
-        }
     }
 }
 
@@ -280,20 +230,10 @@ fn load() -> Vec<Record> //READ THE HISTORY OFF DISK
         return Vec::new();
     };
 
-    //READ THE HISTORY FORMAT
-    let history = if let Some(records) = plaintext.strip_prefix(MAGIC)
-    {
-        wincode::config::deserialize::<Vec<Record>, _>(records, consts::PACKET_CONFIG)
-    } else if let Some(records) = plaintext.strip_prefix(MAGIC_V7)
-    {
-        wincode::config::deserialize::<Vec<RecordV7>, _>(records, consts::PACKET_CONFIG)
-            .map(|records| records.into_iter().map(Record::from).collect())
-    } else
-    {
-        return unreadable();
-    };
+    //CHECK THE FORMAT MARKER
+    let Some(records) = plaintext.strip_prefix(MAGIC) else { return unreadable() };
 
-    match history
+    match wincode::config::deserialize::<Vec<Record>, _>(records, consts::PACKET_CONFIG)
     {
         Ok(history) =>
         {
