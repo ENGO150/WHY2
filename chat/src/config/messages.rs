@@ -34,8 +34,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! starting.
 //!
 //! # Records and Colors
-//! A record stores who said what, not how it looked: colors are looked up per sender when
-//! a page is built, so a replay is painted the way its sender looks **now**.
+//! A record stores its sender and whether it came from a webhook. Account colors are looked
+//! up when a page is built.
 //!
 //! # Message Ids
 //! Every message gets an id from one counter shared by the lobby and every channel, taken under
@@ -91,6 +91,27 @@ struct Record //ONE MESSAGE RECORD
     edited: bool,             //CHANGED SINCE SENT
     voice: Option<VoiceNote>, //THE CLIP OF A VOICE MESSAGE
     pinned: bool,             //PINNED BY A MODERATOR
+    webhook: bool,            //POSTED BY A WEBHOOK
+}
+
+/// Lobby record from history format 7.
+#[derive(SchemaWrite, SchemaRead, Clone)]
+struct RecordV7
+{
+    /// Server-assigned message id.
+    id: u64,
+    /// Author's username.
+    username: String,
+    /// Message text, or the filename of an attachment.
+    text: String,
+    /// Hash of the stored attachment, if this is one.
+    attachment: Option<[u8; 32]>,
+    timestamp: Option<u64>,   //UNIX SECONDS
+    reply: Option<u64>,       //ID OF THE MESSAGE REPLIED TO
+    hearts: Vec<String>,      //USERNAMES THAT HEARTED IT
+    edited: bool,             //CHANGED SINCE SENT
+    voice: Option<VoiceNote>, //THE CLIP OF A VOICE MESSAGE
+    pinned: bool,             //PINNED BY A MODERATOR
 }
 
 /// The stored records and the next message id.
@@ -106,6 +127,8 @@ pub struct Page
 {
     /// The messages, with their senders' current colors.
     pub messages: Vec<StoredMessage>,
+    /// IDs of webhook posts in this page.
+    pub webhook_ids: Vec<u64>,
     /// Id of the first message on the page; the cursor for the next older page.
     pub start: u64, //ID OF THE FIRST ONE
     /// Whether older messages remain.
@@ -116,7 +139,8 @@ pub struct Page
 
 //CONSTS
 /// Marker at the start of the current file format.
-const MAGIC: &[u8; 8] = b"WHY2MSG\x07"; //FORMAT MARKER
+const MAGIC: &[u8; 8] = b"WHY2MSG\x08"; //FORMAT MARKER
+const MAGIC_V7: &[u8; 8] = b"WHY2MSG\x07"; //PREVIOUS FORMAT
 
 //GLOBAL VARIABLES
 /// The in-memory history, loaded from disk on first touch.
@@ -131,6 +155,35 @@ impl Record
     fn stored(&self) -> Option<[u8; 32]> //THE FILE IN server_images/ IT NAMES
     {
         self.attachment.or(self.voice.as_ref().map(|voice| voice.hash))
+    }
+}
+
+impl From<RecordV7> for Record
+{
+    fn from(record: RecordV7) -> Self
+    {
+        //RECOVER LEGACY WEBHOOK AUTHORS
+        let mut username = record.username;
+        let webhook = if let Some(name) = username.strip_prefix(consts::WEBHOOK_AUTHOR_PREFIX)
+        {
+            username = name.to_owned();
+            true
+        } else { false };
+
+        Self
+        {
+            id: record.id,
+            username,
+            text: record.text,
+            attachment: record.attachment,
+            timestamp: record.timestamp,
+            reply: record.reply,
+            hearts: record.hearts,
+            edited: record.edited,
+            voice: record.voice,
+            pinned: record.pinned,
+            webhook,
+        }
     }
 }
 
@@ -227,10 +280,20 @@ fn load() -> Vec<Record> //READ THE HISTORY OFF DISK
         return Vec::new();
     };
 
-    //NO MARKER IS UNREADABLE
-    let Some(records) = plaintext.strip_prefix(MAGIC) else { return unreadable() };
+    //READ THE HISTORY FORMAT
+    let history = if let Some(records) = plaintext.strip_prefix(MAGIC)
+    {
+        wincode::config::deserialize::<Vec<Record>, _>(records, consts::PACKET_CONFIG)
+    } else if let Some(records) = plaintext.strip_prefix(MAGIC_V7)
+    {
+        wincode::config::deserialize::<Vec<RecordV7>, _>(records, consts::PACKET_CONFIG)
+            .map(|records| records.into_iter().map(Record::from).collect())
+    } else
+    {
+        return unreadable();
+    };
 
-    match wincode::config::deserialize::<Vec<Record>, _>(records, consts::PACKET_CONFIG)
+    match history
     {
         Ok(history) =>
         {
@@ -295,7 +358,7 @@ pub fn store(username: &str, text: &str, timestamp: Option<u64>, reply: Option<u
     push(username, text, None, None, timestamp, reply)
 }
 
-/// Stores a file or voice message. The history record keeps its existing disk layout.
+/// Stores a file or voice message.
 pub fn store_media(username: &str, filename: &str, media: &MessageMedia, timestamp: Option<u64>) -> u64
 {
     match media
@@ -345,6 +408,7 @@ pub(crate) fn store_webhook
         edited: false,
         voice: None,
         pinned: false,
+        webhook: true,
     }));
 
     //SAVE OR ROLL BACK
@@ -394,6 +458,7 @@ fn push(username: &str, text: &str, attachment: Option<[u8; 32]>, voice: Option<
         edited: false,
         voice,
         pinned: false,
+        webhook: false,
     });
 
     //KEEP THE LAST limit MESSAGES
@@ -494,7 +559,7 @@ pub fn edit(id: u64, username: &str, text: &str) -> bool //REWORD OWN TEXT MESSA
     let Some(index) = guard.find(id) else { return false };
     let record = &mut guard.records[index];
 
-    if record.username != username || record.stored().is_some() { return false; }
+    if record.webhook || record.username != username || record.stored().is_some() { return false; }
 
     record.text = text.to_string();
     record.edited = true;
@@ -530,7 +595,7 @@ pub fn pin(id: u64) -> Option<bool> //TOGGLE A PIN, THE NEW STATE
 }
 
 /// Returns every pinned message, oldest first.
-pub fn pinned() -> Vec<StoredMessage> //EVERY PINNED MESSAGE, OLDEST FIRST
+pub fn pinned() -> (Vec<StoredMessage>, Vec<u64>) //EVERY PINNED MESSAGE, OLDEST FIRST
 {
     let records: Vec<Record> = HISTORY.lock().unwrap().records.iter().filter(|message| message.pinned).cloned().collect();
 
@@ -613,6 +678,7 @@ pub fn page(before: Option<u64>, count: usize, budget: usize) -> Page
             let record = &history.records[from - 1];
 
             size += record.username.len() + record.text.len() + record.hearts.iter().map(String::len).sum::<usize>();
+            if record.webhook { size += consts::WEBHOOK_AUTHOR_PREFIX.len() + size_of::<u64>(); }
             if size > budget && from != to { break; }
 
             from -= 1;
@@ -623,7 +689,8 @@ pub fn page(before: Option<u64>, count: usize, budget: usize) -> Page
         (history.records[from..to].to_vec(), start, from > 0, history.records.len() as u64)
     };
 
-    Page { messages: wire(records), start, more, kept }
+    let (messages, webhook_ids) = wire(records);
+    Page { messages, webhook_ids, start, more, kept }
 }
 
 //RECORDS AS THE WIRE CARRIES THEM
@@ -631,28 +698,40 @@ pub fn page(before: Option<u64>, count: usize, budget: usize) -> Page
 ///
 /// An attachment or voice line keeps only the username color, and stored timestamps are hidden
 /// while `message_timestamps` is off.
-fn wire(records: Vec<Record>) -> Vec<StoredMessage>
+fn wire(records: Vec<Record>) -> (Vec<StoredMessage>, Vec<u64>)
 {
     let mut looked_up: HashMap<String, MessageColors> = HashMap::new();
     let timestamps = super::read_config::<bool>("message_timestamps");
 
-    records.into_iter().map(|message|
+    let mut webhook_ids = Vec::new();
+    let messages = records.into_iter().map(|message|
     {
+        if message.webhook { webhook_ids.push(message.id); }
+
         //WHAT server_users.toml HOLDS FOR THEM NOW
-        let stored = looked_up.entry(message.username.clone())
-            .or_insert_with(|| super::users::colors(&message.username));
+        let stored = if message.webhook
+        {
+            MessageColors { username_color: None, message_color: None }
+        } else
+        {
+            looked_up.entry(message.username.clone())
+                .or_insert_with(|| super::users::colors(&message.username)).clone()
+        };
 
         let media = message.stored().is_some();
 
         StoredMessage
         {
             message_id: message.id,
-            username: message.username,
+            username: if message.webhook
+            {
+                format!("{}{}", consts::WEBHOOK_AUTHOR_PREFIX, message.username)
+            } else { message.username },
             text: message.text,
             colors: match media
             {
                 true => MessageColors { username_color: stored.username_color, message_color: None },
-                false => stored.clone(),
+                false => stored,
             },
             attachment: message.attachment,
             timestamp: message.timestamp.filter(|_| timestamps), //HIDDEN WHILE TURNED OFF
@@ -662,5 +741,7 @@ fn wire(records: Vec<Record>) -> Vec<StoredMessage>
             voice: message.voice,
             pinned: message.pinned,
         }
-    }).collect()
+    }).collect();
+
+    (messages, webhook_ids)
 }

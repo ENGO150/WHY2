@@ -1226,7 +1226,10 @@ impl<'a, 's> ClientSession<'a, 's>
     //LIST PINNED MESSAGES
     async fn pins(&mut self) -> PacketFlow
     {
-        self.send(PacketCode::Pins { messages: config::messages::pinned() }).await;
+        let (messages, webhook_ids) = config::messages::pinned();
+        let mut stream = self.streams.1.lock().await;
+        network::send_with_webhook_authors(&mut stream, PacketCode::Pins { messages }, Some(&self.keys), &webhook_ids).await;
+
         PacketFlow::Continue
     }
 

@@ -441,14 +441,15 @@ async fn send_history(write_stream: &Arc<Mutex<OwnedWriteHalf>>, keys: &SharedKe
 
     log::debug!("Replaying history ({} messages)", page.messages.len());
 
-    network::send(&mut *write_stream.lock().await, PacketCode::History
+    let mut stream = write_stream.lock().await;
+    network::send_with_webhook_authors(&mut stream, PacketCode::History
     {
         messages: page.messages,
         start: page.start,
         more: page.more,
         kept: page.kept,
         older: before.is_some(),
-    }, Some(keys)).await;
+    }, Some(keys), &page.webhook_ids).await;
 }
 
 /// Sends one page of `username`'s private history, if `persistent_private_messages` is on.
@@ -639,11 +640,11 @@ pub(crate) fn send_to_accounts(participants: &Participants, packet: impl Fn(&str
 /// - `except`: The peer address to skip.
 pub fn send_to_all_but(code: PacketCode, except: Option<SocketAddr>) //SEND PACKET TO ALL CLIENTS, ONE EXCLUDED
 {
-    send_packets_to_all(vec![code], except);
+    send_packets_to_all(vec![code], except, false);
 }
 
 /// Sends a group of packets in order to each authenticated client.
-fn send_packets_to_all(codes: Vec<PacketCode>, except: Option<SocketAddr>)
+fn send_packets_to_all(codes: Vec<PacketCode>, except: Option<SocketAddr>, webhook: bool)
 {
     //COLLECT EACH CLIENT
     let entries: Vec<Connection> = CONNECTIONS.iter().filter_map(|entry|
@@ -671,7 +672,14 @@ fn send_packets_to_all(codes: Vec<PacketCode>, except: Option<SocketAddr>)
             let mut stream = write_stream.lock().await;
             for code in codes.iter()
             {
-                network::send(&mut stream, code.clone(), keys.as_ref()).await;
+                let webhook_ids = match code
+                {
+                    PacketCode::Message { message_id, .. } | PacketCode::AttachmentDisplay { message_id, .. } if webhook
+                        => std::slice::from_ref(message_id),
+                    _ => &[],
+                };
+
+                network::send_with_webhook_authors(&mut stream, code.clone(), keys.as_ref(), webhook_ids).await;
             }
         });
     }

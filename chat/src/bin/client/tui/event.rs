@@ -119,6 +119,7 @@ impl App
                 channel,
                 timestamp,
                 reply,
+                webhook,
             } =>
             {
                 //None = EVERY PANE, Some(None) = THE LOBBY
@@ -130,7 +131,7 @@ impl App
                     _ =>
                     {
                         //A MESSAGE IS THE PROOF THEY STOPPED
-                        self.stopped_typing(&username);
+                        if !webhook { self.stopped_typing(&username); }
                         self.push_message(username, id, message_id, timestamp, message, colors, reply);
                     },
                 }
@@ -148,6 +149,7 @@ impl App
                 timestamp,
                 image,
                 username_color: color,
+                ..
             } =>
                 self.push_image(username, filename, message_id, timestamp, hash, image, color),
 
@@ -160,6 +162,7 @@ impl App
                 timestamp,
                 hash,
                 username_color: color,
+                ..
             } =>
             {
                 self.push_caption(username, filename, message_id, timestamp, hash, state::Picture::Waiting, color);
@@ -175,6 +178,7 @@ impl App
                 timestamp,
                 hash,
                 username_color: color,
+                ..
             } =>
                 self.push_caption(username, filename, message_id, timestamp, hash, state::Picture::Absent, color),
 
@@ -188,6 +192,7 @@ impl App
                 timestamp,
                 hash,
                 username_color,
+                ..
             } =>
             {
                 let picture = match client_image::auto_show_images()
@@ -207,7 +212,7 @@ impl App
             //A CLICK THE CACHE COULD NOT ANSWER
             ClientEvent::AttachmentRequest { hash } => self.attachment_requests.push(hash),
 
-            ClientEvent::AttachmentPreviewUnavailable { username, filename, message_id, hash, timestamp, username_color } =>
+            ClientEvent::AttachmentPreviewUnavailable { username, filename, message_id, hash, timestamp, username_color, .. } =>
                 self.push_caption(username, filename, message_id, timestamp, hash, state::Picture::Gone, username_color),
 
             #[cfg(feature = "client_voice")]
@@ -545,7 +550,7 @@ impl App
             },
 
             //THE LOBBY'S STORED MESSAGES
-            ClientEvent::History { messages, start, more, kept: _, older } =>
+            ClientEvent::History { messages, start, more, older, .. } =>
             {
                 let entries = messages.into_iter().map(|message|
                 {
@@ -969,7 +974,7 @@ impl App
                 }
             },
 
-            ClientEvent::Pins { messages } =>
+            ClientEvent::Pins { messages, .. } =>
             {
                 if messages.is_empty()
                 {

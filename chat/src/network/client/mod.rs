@@ -201,6 +201,8 @@ pub enum ClientEvent
         timestamp: Option<u64>,
         /// The id of the message this replies to.
         reply: Option<u64>,
+        /// Whether the sender is a webhook.
+        webhook: bool,
     },                                                           //RECEIVED MESSAGE, ITS CHANNEL, WHEN, WHAT IT REPLIES TO
     /// A private message we sent.
     PrivateMessageSent
@@ -348,6 +350,8 @@ pub enum ClientEvent
         kept: u64,
         /// Whether this answers a request for an older page.
         older: bool,
+        /// IDs of webhook posts in these messages.
+        webhook_ids: Vec<u64>,
     },                                                           //A PAGE OF STORED MESSAGES (START, MORE, KEPT, OLDER)
     /// A file or voice note addressed to this account.
     PrivateMedia { message: StoredPrivateMessage, temporary_file: bool, persistent: bool },
@@ -436,6 +440,8 @@ pub enum ClientEvent
     {
         /// The pinned messages.
         messages: Vec<StoredMessage>,
+        /// IDs of webhook posts in these messages.
+        webhook_ids: Vec<u64>,
     },                                                           //EVERY PINNED MESSAGE
     /// The version check could not reach crates.io.
     VersionFailed,                                               //FETCHING VERSIONS FAILED
@@ -574,6 +580,8 @@ pub enum ClientEvent
         image: Animation,
         /// The sender's username color.
         username_color: Option<u8>,
+        /// Whether the sender is a webhook.
+        webhook: bool,
     },                                                           //SOMEBODY'S IMAGE, DECODED AND READY TO DRAW
     /// A picture that was asked for, by hash; `None` means it is not coming.
     ImageData
@@ -598,6 +606,8 @@ pub enum ClientEvent
         hash: [u8; 32],
         /// The sender's username color.
         username_color: Option<u8>,
+        /// Whether the sender is a webhook.
+        webhook: bool,
     },                                                           //SOMEBODY'S ATTACHMENT, ASKED FOR AND ON ITS WAY
     /// An attachment waiting to be fetched (`auto_show_images` off).
     AttachmentOffer
@@ -614,6 +624,8 @@ pub enum ClientEvent
         hash: [u8; 32],
         /// The sender's username color.
         username_color: Option<u8>,
+        /// Whether the sender is a webhook.
+        webhook: bool,
     },                                                           //SOMEBODY'S ATTACHMENT, WAITING TO BE ASKED FOR
     /// An attachment posted in another channel.
     AttachmentParked
@@ -632,6 +644,8 @@ pub enum ClientEvent
         hash: [u8; 32],
         /// The sender's username color.
         username_color: Option<u8>,
+        /// Whether the sender is a webhook.
+        webhook: bool,
     },                                                           //SOMEBODY'S ATTACHMENT IN ANOTHER CHANNEL (CHANNEL FIRST)
     /// An attachment the cache could not answer; the front end should request it from the server.
     AttachmentRequest
@@ -660,6 +674,8 @@ pub enum ClientEvent
         timestamp: Option<u64>,
         /// The sender's username color.
         username_color: Option<u8>,
+        /// Whether the sender is a webhook.
+        webhook: bool,
     },                                                           //AN ATTACHMENT WITHOUT AN IMAGE PREVIEW
     /// A bounded video frame ready for the terminal renderer.
     #[cfg(feature = "client_voice")]
@@ -877,7 +893,7 @@ pub fn request_chat_upload(path: PathBuf, hash: [u8; 32], recipient: Option<usiz
 //FUNCTIONS
 //PUBLIC
 /// Assembles attachment chunks before dispatching the original packet.
-async fn receive_with_attachments(streams: &mut Streams<'_>, keys: &SharedKeys) -> Option<PacketCode>
+async fn receive_with_attachments(streams: &mut Streams<'_>, keys: &SharedKeys) -> Option<(PacketCode, Vec<u64>)>
 {
     let limits = options::upload_limits();
     //Also allow stored attachments from before a server lowered its upload settings.
@@ -886,7 +902,7 @@ async fn receive_with_attachments(streams: &mut Streams<'_>, keys: &SharedKeys) 
 
     loop
     {
-        let mut code = network::receive(streams, Some(keys), None).await?;
+        let (mut code, webhook_ids) = network::receive_with_webhook_authors(streams, Some(keys), None).await?;
         if let PacketCode::AttachmentChunk { data } = code
         {
             if data.len() != consts::UPLOAD_CHUNK_SIZE
@@ -914,7 +930,7 @@ async fn receive_with_attachments(streams: &mut Streams<'_>, keys: &SharedKeys) 
             *tail = assembled;
         }
 
-        return Some(code);
+        return Some((code, webhook_ids));
     }
 }
 
@@ -978,13 +994,13 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
         //SERVER DIED CHECK
         let mut dropped = false;
 
-        let read = match receive_with_attachments(streams, &keys).await
+        let (read, webhook_ids) = match receive_with_attachments(streams, &keys).await
         {
-            Some(code) => code,
+            Some(packet) => packet,
             None =>
             {
                 dropped = true; //YUP, SERVER IS 6 FEET UNDER
-                PacketCode::Disconnect
+                (PacketCode::Disconnect, Vec::new())
             },
         };
 
@@ -1002,6 +1018,7 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
             //REGULAR MESSAGE
             PacketCode::Message { text, username, id, message_id, colors, channel, timestamp, reply } =>
             {
+                let webhook = webhook_ids.contains(&message_id);
                 tx.send(ClientEvent::Message
                 {
                     message: text,
@@ -1012,13 +1029,14 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
                     channel,
                     timestamp,
                     reply,
+                    webhook,
                 }).await.unwrap();
             }
 
             //THE LOBBY'S STORED MESSAGES
             PacketCode::History { messages, start, more, kept, older } =>
             {
-                tx.send(ClientEvent::History { messages, start, more, kept, older }).await.unwrap();
+                tx.send(ClientEvent::History { messages, start, more, kept, older, webhook_ids }).await.unwrap();
 
                 continue;
             }
@@ -1480,6 +1498,7 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
             //EITHER THE PICTURE OR THE OFFER OF IT
             PacketCode::AttachmentDisplay { username, filename, message_id, hash, data, username_color, channel, timestamp } =>
             {
+                let webhook = webhook_ids.contains(&message_id);
                 let attachment_tx = tx.clone();
 
                 //ANOTHER CHANNEL'S PICTURE: CACHE IT, DECODE NOTHING
@@ -1512,6 +1531,7 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
                                 timestamp,
                                 hash,
                                 username_color,
+                                webhook,
                             },
                             None => ClientEvent::AttachmentOffer
                             {
@@ -1521,6 +1541,7 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
                                 timestamp,
                                 hash,
                                 username_color,
+                                webhook,
                             },
                         }).await.unwrap();
                     });
@@ -1548,6 +1569,7 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
                             timestamp,
                             hash,
                             username_color,
+                            webhook,
                         }).await.unwrap();
 
                         return;
@@ -1581,8 +1603,9 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
                             timestamp,
                             image,
                             username_color,
+                            webhook,
                         },
-                        None => ClientEvent::AttachmentPreviewUnavailable { username, filename, message_id, hash, timestamp, username_color },
+                        None => ClientEvent::AttachmentPreviewUnavailable { username, filename, message_id, hash, timestamp, username_color, webhook },
                     }).await.unwrap();
                 });
 
@@ -1784,7 +1807,7 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
             //THE PINNED MESSAGES
             PacketCode::Pins { messages } =>
             {
-                tx.send(ClientEvent::Pins { messages }).await.unwrap();
+                tx.send(ClientEvent::Pins { messages, webhook_ids }).await.unwrap();
             },
 
             //CLIENT MESSED SOME COMMAND UP

@@ -78,7 +78,13 @@ use crate::
     misc,
     network::
     {
-        codes::{ PacketCode, WebhookAction, WebhookReply },
+        codes::
+        {
+            MessageColors,
+            PacketCode,
+            WebhookAction,
+            WebhookReply,
+        },
         file::server as file,
     },
 };
@@ -481,12 +487,11 @@ fn publish(name: &str, state: &mut Delivery, payload: payload::Payload) -> Resul
     }
 
     //SAVE THE DELIVERY
-    let username = format!("[Webhook] {name}");
     let timestamp = config::messages::timestamp();
     let mut entries: Vec<_> = payload.messages.iter().map(|text| (text.as_str(), None)).collect();
     entries.extend(attachments.iter().map(|(attachment, hash)| (attachment.filename.as_str(), Some(*hash))));
 
-    let mut ids = config::messages::store_webhook(&username, timestamp, &entries, limit, |committed|
+    let mut ids = config::messages::store_webhook(name, timestamp, &entries, limit, |committed|
     {
         for (hash, file) in pending
         {
@@ -497,14 +502,15 @@ fn publish(name: &str, state: &mut Delivery, payload: payload::Payload) -> Resul
     }).map_err(storage_error)?;
 
     //BUILD THE LOBBY PACKETS
-    let colors = config::users::colors(&username);
+    let prefix = chat_consts::WEBHOOK_AUTHOR_PREFIX;
+    let username = format!("{prefix}{name}");
     let mut packets: Vec<_> = payload.messages.into_iter().zip(&mut ids).map(|(text, message_id)| PacketCode::Message
     {
         text,
         username: username.clone(),
         id: u32::MAX as usize,
         message_id,
-        colors: colors.clone(),
+        colors: MessageColors { username_color: None, message_color: None },
         channel: Some(None),
         timestamp,
         reply: None,
@@ -516,14 +522,14 @@ fn publish(name: &str, state: &mut Delivery, payload: payload::Payload) -> Resul
         message_id,
         hash,
         data: Some(attachment.data),
-        username_color: colors.username_color,
+        username_color: None,
         channel: Some(None),
         timestamp,
     }));
 
     //BROADCAST THE MESSAGES
     state.last_post = Some(Instant::now());
-    super::send_packets_to_all(packets, None);
+    super::send_packets_to_all(packets, None, true);
     log::info!("Webhook posted to the lobby");
 
     Ok(())

@@ -138,6 +138,9 @@ pub enum EncryptionMode<'a> //MODE OF ENCRYPTION
     Stream(&'a mut RexPacketStream), //STREAM ENCRYPTION (AUTHENTICATED)
 }
 
+//CONSTS
+const WEBHOOK_AUTHORS_TRAILER: &[u8] = b"WH\x01"; //WEBHOOK AUTHOR METADATA
+
 //STRUCTS
 /// A packet on the main connection.
 #[derive(SchemaWrite, SchemaRead, Clone)]
@@ -203,9 +206,21 @@ fn obfuscate_data(data: &[u8], obfuscation_key: [u8; 32]) -> Vec<u8> //XOR BYTES
 pub async fn send_tcp //SEND packet TO stream
 (
     write_stream: &mut OwnedWriteHalf,
-    mut packet: impl SequencedPacket,
+    packet: impl SequencedPacket,
     encryption_mode: EncryptionMode<'_>,
     seq: Option<&mut usize>, //LOCAL/GLOBAL SEQ COUNTER
+) -> std::io::Result<()>
+{
+    send_tcp_with_webhook_authors(write_stream, packet, encryption_mode, seq, &[]).await
+}
+
+async fn send_tcp_with_webhook_authors
+(
+    write_stream: &mut OwnedWriteHalf,
+    mut packet: impl SequencedPacket,
+    encryption_mode: EncryptionMode<'_>,
+    seq: Option<&mut usize>,
+    webhook_ids: &[u64],
 ) -> std::io::Result<()>
 {
     //ADD SEQUENCE NUMBER TO packet (FROM CLIENT)
@@ -253,7 +268,17 @@ pub async fn send_tcp //SEND packet TO stream
     }
 
     //ENCODE THE PACKET STRUCT TO Vec<u8>
-    let packet_bytes = Zeroizing::new(wincode::config::serialize(&packet, chat_consts::PACKET_CONFIG).expect("Encoding packet failed"));
+    let mut packet_bytes = Zeroizing::new(wincode::config::serialize(&packet, chat_consts::PACKET_CONFIG).expect("Encoding packet failed"));
+
+    //APPEND WEBHOOK METADATA
+    if !webhook_ids.is_empty()
+    {
+        packet_bytes.extend_from_slice(WEBHOOK_AUTHORS_TRAILER);
+        packet_bytes.extend_from_slice
+        (
+            &wincode::config::serialize(webhook_ids, chat_consts::PACKET_CONFIG).expect("Encoding webhook authors failed"),
+        );
+    }
 
     let mut final_bytes = match encryption_mode
     {
@@ -482,8 +507,21 @@ pub async fn read_tcp
 pub async fn send //SEND packet TO stream
 (
     write_stream: &mut OwnedWriteHalf,
+    code: PacketCode,
+    keys: Option<&SharedKeys>,
+)
+{
+    send_with_webhook_authors(write_stream, code, keys, &[]).await;
+}
+
+/// Sends webhook author IDs after the existing packet, inside the authenticated frame.
+/// Older decoders read the original packet and ignore the trailer.
+pub(crate) async fn send_with_webhook_authors
+(
+    write_stream: &mut OwnedWriteHalf,
     #[allow(unused_mut)] mut code: PacketCode,
     keys: Option<&SharedKeys>,
+    webhook_ids: &[u64],
 )
 {
     #[cfg(feature = "server")]
@@ -508,7 +546,7 @@ pub async fn send //SEND packet TO stream
         payload.extend_from_slice(chunks.remainder());
     }
 
-    let _ = send_tcp
+    let _ = send_tcp_with_webhook_authors
     (
         write_stream,
         Packet
@@ -518,6 +556,7 @@ pub async fn send //SEND packet TO stream
         },
         EncryptionMode::OneShot(keys),
         None,
+        webhook_ids,
     ).await;
 }
 
@@ -544,6 +583,17 @@ pub async fn receive
     seq: Option<&mut usize> //LOCAL/GLOBAL SEQ
 ) -> Option<PacketCode>
 {
+    receive_with_webhook_authors(streams, keys, seq).await.map(|(code, _)| code)
+}
+
+/// Reads a main-connection packet and any webhook authors attached to it.
+pub(crate) async fn receive_with_webhook_authors
+(
+    streams: &mut Streams<'_>,
+    keys: Option<&SharedKeys>,
+    seq: Option<&mut usize>,
+) -> Option<(PacketCode, Vec<u64>)>
+{
     let read = read_tcp
     (
         streams,
@@ -552,7 +602,8 @@ pub async fn receive
     ).await?;
 
     //DESERIALIZE AND RETURN
-    match wincode::config::deserialize::<Packet, _>(&read.data, chat_consts::PACKET_CONFIG)
+    let mut payload = read.data.as_slice();
+    match wincode::config::deserialize_from::<Packet, _>(&mut payload, chat_consts::PACKET_CONFIG)
     {
         #[allow(unused_mut)]
         Ok(mut packet) =>
@@ -702,7 +753,22 @@ pub async fn receive
                 }
             }
 
-            return Some(packet.code);
+            //READ AUTHENTICATED WEBHOOK METADATA
+            #[cfg(feature = "client_base")]
+            let webhook_ids = if keys.is_some() && matches!
+            (
+                packet.code,
+                PacketCode::Message { .. } | PacketCode::AttachmentDisplay { .. } |
+                    PacketCode::History { .. } | PacketCode::Pins { .. }
+            ) && let Some(mut authors) = payload.strip_prefix(WEBHOOK_AUTHORS_TRAILER)
+            {
+                //ALLOW FRAME PADDING
+                wincode::config::deserialize_from::<Vec<u64>, _>(&mut authors, chat_consts::PACKET_CONFIG).ok()?
+            } else { Vec::new() };
+            #[cfg(feature = "server")]
+            let webhook_ids = Vec::new();
+
+            return Some((packet.code, webhook_ids));
         },
 
         Err(_) =>
