@@ -143,7 +143,8 @@ With `client_voice`, click an audio/video attachment caption or use `/play <mess
 
 Set `webhook_bind = "127.0.0.1:1205"` in `/server settings` or `server.toml`, then restart.
 For remote integrations, forward `/webhooks/` through an HTTPS reverse proxy and set
-`webhook_public_url` to its public origin.
+`webhook_public_url` to its public origin. Redact webhook paths from proxy access logs
+because they contain the token.
 
 Owners can use `/server webhook add [name]`, `/server webhook list`, and
 `/server webhook remove <id>`. The add command shows the secret URL once.

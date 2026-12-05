@@ -237,8 +237,7 @@ async fn main()
 
     if let Err(error) = server::webhook::start().await
     {
-        log::error!("Could not start lobby webhooks: {error}");
-        process::exit(1);
+        log::error!("Lobby webhooks disabled: {error}");
     }
 
     //CREATE TASK FOR VOICE
