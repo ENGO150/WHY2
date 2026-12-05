@@ -235,6 +235,12 @@ async fn main()
         process::exit(0);
     });
 
+    if let Err(error) = server::webhook::start().await
+    {
+        log::error!("Could not start lobby webhooks: {error}");
+        process::exit(1);
+    }
+
     //CREATE TASK FOR VOICE
     if options::voice_chat_enabled()
     {

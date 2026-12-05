@@ -479,6 +479,14 @@ impl App
                 ]));
             },
 
+            ClientEvent::ServerWebhookReply { message } =>
+            {
+                for line in message.lines()
+                {
+                    self.push_styled(line, theme::notice());
+                }
+            },
+
             //A ROLE WAS SET, ON US OR ON SOMEBODY ELSE
             ClientEvent::Role { role, username } =>
             {

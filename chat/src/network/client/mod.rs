@@ -324,6 +324,8 @@ pub enum ClientEvent
         /// The message text.
         message: String,
     },                                                           //SERVER MESSAGE
+    /// Private output from a lobby webhook management command.
+    ServerWebhookReply { message: String },
     /// A role was set.
     Role
     {
@@ -1314,6 +1316,11 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
             {
                 tx.send(ClientEvent::ServerSay { message }).await.unwrap();
             }
+
+            PacketCode::ServerWebhookReply { message } =>
+            {
+                tx.send(ClientEvent::ServerWebhookReply { message }).await.unwrap();
+            },
 
             //A ROLE WAS SET, ON US OR ON SOMEBODY ELSE
             PacketCode::ServerRole { username, role } =>

@@ -662,6 +662,24 @@ pub enum PacketCode //CONTROL CODES
     VoiceCancel { token: [u8; 32] },
     /// Tells the previous voice owner that another device took over.
     VoiceMoved,
+    /// Requests a lobby webhook change or list from the server.
+    ServerWebhook { action: WebhookAction },
+    /// Returns webhook management output only to the requesting session.
+    ServerWebhookReply { message: String },
+}
+
+/// Operations available to server owners for lobby webhooks.
+#[derive(SchemaWrite, SchemaRead, Clone)]
+pub enum WebhookAction
+{
+    /// Creates a webhook, generating a name if one was omitted.
+    Add { name: Option<String> },
+    /// Revokes a webhook by name.
+    Remove { name: String },
+    /// Lists webhook names.
+    List,
+    /// Revokes a webhook by its stable list ID.
+    RemoveById { id: u64 },
 }
 
 //IMPLEMENTATIONS
@@ -809,6 +827,8 @@ impl PacketCode
             Self::PrivateUploadUnavailable     => "PrivateUploadUnavailable",
             Self::PrivateUnread { .. }         => "PrivateUnread",
             Self::PrivateRead { .. }           => "PrivateRead",
+            Self::ServerWebhook { .. }         => "ServerWebhook",
+            Self::ServerWebhookReply { .. }    => "ServerWebhookReply",
         }
     }
 }

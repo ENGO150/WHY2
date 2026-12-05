@@ -376,6 +376,23 @@ impl<'a, 's> ClientSession<'a, 's>
             //SAY AS SERVER
             PacketCode::ServerSay { message } => self.server_say(message).await,
 
+            PacketCode::ServerWebhook { action } =>
+            {
+                let reply = if self.role < Role::Owner
+                {
+                    PacketCode::InvalidUsage
+                } else
+                {
+                    match server::webhook::manage(action)
+                    {
+                        Some(message) => PacketCode::ServerWebhookReply { message },
+                        None => PacketCode::InvalidFeature,
+                    }
+                };
+                self.send(reply).await;
+                PacketFlow::Continue
+            },
+
             //SET A USER'S ROLE
             PacketCode::ServerRoleRequest { id, role } => self.server_role(id, role).await,
 
@@ -435,27 +452,8 @@ impl<'a, 's> ClientSession<'a, 's>
         log::info!("Message ({} chars) in {}: {}", text.chars().count(),
             if self.channel.is_some() { "channel" } else { "lobby" }, self.peer_addr);
 
-        let timestamp = config::messages::timestamp();
-
-        //KEEP IT - ONLY THE LOBBY HAS A HISTORY
-        let message_id = match self.channel.is_none() && config::read_config::<bool>("persistent_messages")
-        {
-            true => config::messages::store(&self.username, &text, timestamp, reply),
-            false => config::messages::next_id(),
-        };
-
-        //SEND MESSAGE TO ALL USERS, TAGGED WITH ITS CHANNEL
-        server::send_to_all(PacketCode::Message
-        {
-            text,
-            username: self.username.clone(),
-            id: self.id,
-            message_id,
-            colors: config::users::colors(&self.username),
-            channel: Some(self.channel.clone()),
-            timestamp,
-            reply,
-        });
+        let packet = server::message_packet(&self.username, self.id, self.channel.clone(), text, reply);
+        server::send_to_all(packet);
 
         PacketFlow::Continue
     }

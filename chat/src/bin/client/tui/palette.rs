@@ -721,6 +721,7 @@ fn vocabulary(values: ArgValues, typed: &str) -> Vec<String>
         ArgValues::Roles => Role::ALL.iter().map(Role::to_string).collect(),
 
         ArgValues::Bools => vec![ "true".to_string(), "false".to_string() ],
+        ArgValues::WebhookActions => ["add", "remove", "list"].map(str::to_owned).to_vec(),
 
         ArgValues::Free => Vec::new(),
     }

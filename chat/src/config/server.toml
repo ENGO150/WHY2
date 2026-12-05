@@ -80,3 +80,7 @@ max_pinned_messages = 50 # Number of lobby messages that can be pinned at once
 profiles = true # Allow users to keep a profile others can look up
 max_profile_bio = 128 # Maximal length of a profile description
 max_profile_field = 64 # Maximal length of a profile's pronouns, website and status
+
+# Lobby webhooks
+webhook_bind = "" # Optional HTTP listen address, e.g. 127.0.0.1:1205 (restart required)
+webhook_public_url = "" # Optional public HTTP(S) origin for generated URLs (restart required)

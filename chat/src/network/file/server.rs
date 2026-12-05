@@ -45,6 +45,7 @@ use std::
 {
     fs as sfs,
     ffi::OsStr,
+    io::{ self, Write },
     net::SocketAddr,
     sync::{ Arc, LazyLock },
     path::
@@ -466,11 +467,7 @@ pub async fn download
                     data.len() as u64 == (active.size - active.current_size).min(consts::UPLOAD_CHUNK_SIZE as u64) =>
                 {
                     //ENCRYPT
-                    let input_i64 = crypto::bytes_to_i64(&data);
-                    let mut encrypted_i64 = active.stream.update(&input_i64).expect("Disk stream encryption failed");
-                    encrypted_i64.extend(active.stream.finalize().expect("Disk stream finalize failed"));
-                    let mut encrypted_bytes = crypto::i64_to_bytes(&encrypted_i64);
-                    encrypted_bytes.truncate(data.len()); //REMOVE PADDING
+                    let encrypted_bytes = seal_chunk(&mut active.stream, &data);
 
                     Some((active.file.clone(), encrypted_bytes))
                 },
@@ -687,6 +684,68 @@ pub async fn download
     }
 }
 
+//SEAL A FILE CHUNK
+fn seal_chunk(stream: &mut RexStream, data: &[u8]) -> Vec<u8>
+{
+    let mut encrypted = stream.update(&crypto::bytes_to_i64(data)).expect("Disk stream encryption failed");
+    encrypted.extend(stream.finalize().expect("Disk stream finalize failed"));
+    let mut bytes = crypto::i64_to_bytes(&encrypted);
+    bytes.truncate(data.len());
+    bytes
+}
+
+/// A sealed upload waiting for its history entry.
+pub(crate) struct PendingAttachment
+{
+    pending: PathBuf,
+    target: PathBuf,
+}
+
+impl PendingAttachment
+{
+    pub(crate) fn commit(self) -> io::Result<()>
+    {
+        sfs::rename(&self.pending, &self.target)
+    }
+}
+
+impl Drop for PendingAttachment
+{
+    fn drop(&mut self)
+    {
+        let _ = sfs::remove_file(&self.pending);
+    }
+}
+
+/// Stages a sealed attachment.
+pub(crate) fn stage_attachment(hash: &[u8; 32], data: &[u8]) -> io::Result<PendingAttachment>
+{
+    let directory = misc::get_attachment_dir();
+    sfs::create_dir_all(&directory)?;
+    let target = directory.join(misc::hex(hash));
+    let pending = target.with_extension(format!("{:016x}.part", rand::random::<u64>()));
+    let (key, nonce, mac_key) = crypto::attachment_keys(hash);
+    let mut stream = RexStream::new(&Grid::from_key(&key).unwrap(), Grid::from_flat(&nonce).unwrap()).unwrap();
+    let mut mac = crypto::disk_mac(&mac_key);
+    let mut file = sfs::OpenOptions::new().write(true).create_new(true).open(&pending)?;
+
+    let attachment = PendingAttachment { pending, target };
+    let result = (||
+    {
+        for chunk in data.chunks(consts::UPLOAD_CHUNK_SIZE)
+        {
+            let bytes = seal_chunk(&mut stream, chunk);
+            mac.update(&bytes);
+            file.write_all(&bytes)?;
+        }
+        file.write_all(&crypto::disk_tag(mac, data.len() as u64))?;
+        file.flush()
+    })();
+    drop(file);
+
+    result.map(|()| attachment)
+}
+
 /// Determines whether public chat media belongs in lobby history.
 pub(crate) fn keep_public_media(channel: &Option<String>) -> bool
 {
@@ -704,6 +763,20 @@ pub(crate) fn publish_public
     kept: bool,
 )
 {
+    server::send_to_all(public_media_packet(username, filename, media, data, channel, kept));
+}
+
+/// Builds and records public media.
+pub(crate) fn public_media_packet
+(
+    username: &str,
+    filename: String,
+    media: MessageMedia,
+    data: Option<Vec<u8>>,
+    channel: Option<String>,
+    kept: bool,
+) -> PacketCode
+{
     let timestamp = config::messages::timestamp();
     let message_id = if kept { config::messages::store_media(username, &filename, &media, timestamp) }
         else { config::messages::next_id() };
@@ -711,7 +784,7 @@ pub(crate) fn publish_public
     let username = username.to_owned();
     let channel = Some(channel);
 
-    let packet = match media
+    match media
     {
         MessageMedia::File(hash) => PacketCode::AttachmentDisplay
         {
@@ -735,8 +808,7 @@ pub(crate) fn publish_public
             channel,
             timestamp,
         },
-    };
-    server::send_to_all(packet);
+    }
 }
 
 async fn publish_private

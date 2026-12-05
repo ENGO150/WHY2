@@ -97,11 +97,17 @@ use why2_chat::
     network::
     {
         self,
-        client::{ self, ClientEvent, image as client_image },
         file::client as file_client,
+        client::
+        {
+            self,
+            ClientEvent,
+            image as client_image,
+        },
         codes::
         {
             PacketCode,
+            WebhookAction,
             ChatUpload,
             Device,
         },
@@ -233,7 +239,37 @@ async fn server_command(app: &mut App, write_stream: &Arc<MutexAsync<OwnedWriteH
             }, options::get_keys().as_ref()).await;
         },
 
-        //THE ONE ACTION THAT TAKES A USER AND MORE
+        Subcommand::Webhook =>
+        {
+            let mut args = tail.split_whitespace();
+            let action = match
+            (
+                args.next().map(str::to_ascii_lowercase).as_deref(),
+                args.next(),
+                args.next(),
+            )
+            {
+                (Some("add"), name, None) => WebhookAction::Add { name: name.map(str::to_owned) },
+                (Some("remove"), Some(target), None) =>
+                {
+                    if let Some(id) = target.strip_prefix('#')
+                    {
+                        let Ok(id) = id.parse() else { return invalid_usage(app, None); };
+                        WebhookAction::RemoveById { id }
+                    } else
+                    {
+                        WebhookAction::Remove { name: target.to_owned() }
+                    }
+                },
+                (Some("list"), None, None) => WebhookAction::List,
+                _ => return invalid_usage(app, None),
+            };
+
+            network::send(&mut *write_stream.lock().await, PacketCode::ServerWebhook { action },
+                options::get_keys().as_ref()).await;
+        },
+
+        //SET A USER'S ROLE
         Subcommand::Role =>
         {
             let Some((target, role)) = tail.split_once(char::is_whitespace) else { return invalid_usage(app, None) };

@@ -127,7 +127,7 @@ pub const EVENT_CHANNEL_BOUND: usize   = 1024;                                  
 pub const SERVER_RESTART_SETTINGS: &[&str] =                                          //SERVER SETTINGS THAT REQUIRE
     &["server_ip", "server_port", "enable_voice_chat", "server_username",             //RESTART TO BE APPLIED
       "log_level", "max_upload_size", "max_attachment_size", "max_avatar_size",
-      "max_voice_message_size"];
+      "max_voice_message_size", "webhook_bind", "webhook_public_url"];
 
 //EMBEDDED ATTACHMENT PLAYBACK
 /// Largest encoded file the client processes for a video thumbnail.

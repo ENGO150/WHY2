@@ -42,6 +42,35 @@ use crate::
     },
 };
 
+//ADD MISSING WEBHOOK SETTINGS
+/// Adds missing webhook defaults.
+pub(super) fn install_webhook_defaults(path: &str)
+{
+    let keys = [ "webhook_bind", "webhook_public_url" ];
+    if super::with_cached(path, |doc| keys.iter().all(|key| doc.contains_key(key))) { return; }
+
+    let defaults = super::DEFAULT_CONFIG.as_table();
+    let (heading, _) = defaults.get_key_value("webhook_bind").expect("Missing webhook default");
+    super::with_cached_mut(path, |doc|
+    {
+        let table = doc.as_table_mut();
+        let mut first = true;
+        for key in keys
+        {
+            if table.contains_key(key) { continue; }
+
+            let (key, value) = defaults.get_key_value(key).expect("Missing webhook default");
+            let mut key = key.clone();
+            if first
+            {
+                *key.leaf_decor_mut() = heading.leaf_decor().clone();
+                first = false;
+            }
+            table.insert_formatted(&key, value.clone());
+        }
+    });
+}
+
 //THE HEADING A KEY SITS UNDER
 /// Returns the last `#` heading in a key's leading decoration, if the block was not interrupted
 /// by a blank line.

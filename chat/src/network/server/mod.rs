@@ -53,6 +53,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 pub mod connection;
 pub mod handshake;
 mod session;
+pub mod webhook;
 
 use std::
 {
@@ -544,6 +545,31 @@ where
     task
 }
 
+/// Builds a chat message and stores lobby history.
+fn message_packet(username: &str, id: usize, channel: Option<String>, text: String, reply: Option<u64>) -> PacketCode
+{
+    let timestamp = config::messages::timestamp();
+    let message_id = if channel.is_none() && config::read_config::<bool>("persistent_messages")
+    {
+        config::messages::store(username, &text, timestamp, reply)
+    } else
+    {
+        config::messages::next_id()
+    };
+
+    PacketCode::Message
+    {
+        text,
+        username: username.to_owned(),
+        id,
+        message_id,
+        colors: config::users::colors(username),
+        channel: Some(channel),
+        timestamp,
+        reply,
+    }
+}
+
 /// Sends a packet to every authenticated client.
 pub fn send_to_all(code: PacketCode) //SEND PACKET TO ALL CLIENTS
 {
@@ -613,6 +639,12 @@ pub(crate) fn send_to_accounts(participants: &Participants, packet: impl Fn(&str
 /// - `except`: The peer address to skip.
 pub fn send_to_all_but(code: PacketCode, except: Option<SocketAddr>) //SEND PACKET TO ALL CLIENTS, ONE EXCLUDED
 {
+    send_packets_to_all(vec![code], except);
+}
+
+/// Sends a group of packets in order to each authenticated client.
+fn send_packets_to_all(codes: Vec<PacketCode>, except: Option<SocketAddr>)
+{
     //COLLECT EACH CLIENT
     let entries: Vec<Connection> = CONNECTIONS.iter().filter_map(|entry|
     {
@@ -627,15 +659,20 @@ pub fn send_to_all_but(code: PacketCode, except: Option<SocketAddr>) //SEND PACK
         }
     }).collect();
 
+    let codes = Arc::new(codes);
     for ref entry in entries
     {
         let write_stream = entry.write_stream().clone();
-        let code = code.clone();
+        let codes = codes.clone();
         let keys = entry.keys().cloned();
 
         tokio::spawn(async move
         {
-            network::send(&mut *write_stream.lock().await, code, keys.as_ref()).await;
+            let mut stream = write_stream.lock().await;
+            for code in codes.iter()
+            {
+                network::send(&mut stream, code.clone(), keys.as_ref()).await;
+            }
         });
     }
 }

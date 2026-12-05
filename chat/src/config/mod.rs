@@ -88,6 +88,9 @@ struct Cached //A PARSED CONFIG AND THE FILE IT CAME FROM
 }
 
 //GLOBAL VARIABLES
+static DEFAULT_CONFIG: LazyLock<DocumentMut> = LazyLock::new(||
+    get_config().parse().expect("Failed to parse default config"));
+
 /// Every parsed configuration file, keyed by path.
 static CONFIG_CACHE: LazyLock<Mutex<HashMap<String, Cached>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -187,9 +190,6 @@ where
 {
     let path = config_path(filename);
 
-    static DEFAULT_CONFIG: LazyLock<DocumentMut> = LazyLock::new(||
-        get_config().parse().expect("Failed to parse default config"));
-
     let value = with_cached(&path, |data|
     {
         let default = || match filename
@@ -275,11 +275,14 @@ pub fn init_config() //INITIALIZE CONFIG FILES
         let config_path = config_path(filename);
         if !Path::new(&config_path).is_file()
         {
-            let mut config_file = File::create(config_path).expect("Failed to create WHY2 config"); //CREATE CONFIG
+            let mut config_file = File::create(&config_path).expect("Failed to create WHY2 config"); //CREATE CONFIG
 
             let mut config = Cursor::new(get_config());
             io::copy(&mut config, &mut config_file).expect("Failed writing to config file");
         }
+
+        #[cfg(feature = "server")]
+        settings::install_webhook_defaults(&config_path);
     }
 
     let runtime_paths =
