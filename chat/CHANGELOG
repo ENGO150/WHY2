@@ -1,6 +1,34 @@
 WHY2 (Chat) Changelog
 =====================
 
+v2.6.2:
+- b559950e: separate webhooks from normal messages in history
+- b60b331d: upgrade chat dependencies & fix breaking changes
+- 4a9f00d8: localize webhook management replies
+- 9b95f319: commit webhook deliveries atomically and isolate request timeouts
+- 3d8f7269: name shared attachment and webhook payload limits
+- 9bedbd61: keep chat running when webhook startup fails
+- b9db1d5b: keep webhook registry errors free of credentials
+- 4003b7e4: mention webhooks in README
+- c13a94f3: move webhook config handling into config module
+- 3c43f62e: remove optional # prefix from webhook reference ID
+- a22f7a24: reference webhooks only by ID
+- beddda0f: move chat constants to const module
+- 0391cad2: add webhook translations
+- c9036858: implement webhooks
+- 293b6c5e: add webhook server commands
+- 0ba88b5e: add dependencies for webhook server
+- b0a57577: move sound effect volume into config (& TUI settings)
+- ebbde2fa: wire PM notification sound
+- 063bcbdc: add handlers for PM notification sound
+- f6b4d5ff: add PM notification sound effect
+- e1f61f05: make /mute mute only user's voice
+- 0c004c80: wire MuteVoice code
+- 3a1c5a6e: implement MuteVoiceRequest code on client
+- e42cd433: split MuteVoice code on request variants
+- a9d5d351: send MuteVoice code to server on local mute
+- f9bb35f8: add MuteVoice code
+
 v2.6.1:
 - eb55856c: fix PM media_dir path concatenation bug
 - 304fd900: remove chat 2.5.0..2.6.0 migration code
