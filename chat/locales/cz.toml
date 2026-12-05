@@ -622,9 +622,10 @@ args.id = "ID zabanované adresy"
 description = "Odebere IP ban"
 
 [command.server.webhook]
+target = "JMÉNO / ID"
 description = "Vytváří, odstraňuje nebo vypisuje webhooky lobby"
 args.action = "add, remove nebo list"
-args.name = "Volitelné jméno pro add, #ID nebo jméno pro remove"
+args.name = "Volitelné jméno pro add, ID pro remove"
 
 [command.server.say]
 args.message = "Zpráva ke zveřejnění"

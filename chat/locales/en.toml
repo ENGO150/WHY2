@@ -632,9 +632,10 @@ args.id = "Banned address ID"
 description = "Removes an IP ban"
 
 [command.server.webhook]
+target = "NAME / ID"
 description = "Creates, removes, or lists lobby webhooks"
 args.action = "add, remove, or list"
-args.name = "Optional name for add, #ID or name for remove"
+args.name = "Optional name for add, ID for remove"
 
 [command.server.say]
 args.message = "Message to broadcast"

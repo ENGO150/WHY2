@@ -622,9 +622,10 @@ args.id = "ID zbanowanego adresu"
 description = "Usuwa bana IP"
 
 [command.server.webhook]
+target = "NAZWA / ID"
 description = "Tworzy, usuwa lub wyświetla webhooki lobby"
 args.action = "add, remove lub list"
-args.name = "Opcjonalna nazwa dla add, #ID lub nazwa dla remove"
+args.name = "Opcjonalna nazwa dla add, ID dla remove"
 
 [command.server.say]
 args.message = "Wiadomość do rozgłoszenia"

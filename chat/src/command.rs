@@ -68,10 +68,9 @@ use crate::network::screen::client::
 };
 
 //FUNCTIONS
-/// Parses a public id (`12`) or a private id (`p12`), with an optional leading `#`.
+/// Parses a public id (`12`) or a private id (`p12`).
 pub fn parse_message_id(value: &str) -> Option<u64> //PRIVATE IDS HAVE THEIR OWN NAMESPACE
 {
-    let value = value.strip_prefix('#').unwrap_or(value);
     let (private, digits) = match value.strip_prefix('p')
     {
         Some(digits) => (true, digits),

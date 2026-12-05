@@ -619,9 +619,10 @@ args.id = "ID de la dirección bloqueada"
 description = "Quita un bloqueo de IP"
 
 [command.server.webhook]
+target = "NOMBRE / ID"
 description = "Crea, elimina o lista los webhooks del lobby"
 args.action = "add, remove o list"
-args.name = "Nombre opcional para add, #ID o nombre para remove"
+args.name = "Nombre opcional para add, ID para remove"
 
 [command.server.say]
 args.message = "Mensaje a difundir"

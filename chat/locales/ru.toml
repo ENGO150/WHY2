@@ -622,9 +622,10 @@ args.id = "ID забаненного адреса"
 description = "Снимает бан по IP"
 
 [command.server.webhook]
+target = "ИМЯ / ID"
 description = "Создаёт, удаляет или выводит список вебхуков лобби"
 args.action = "add, remove или list"
-args.name = "Необязательное имя для add, #ID или имя для remove"
+args.name = "Необязательное имя для add, ID для remove"
 
 [command.server.say]
 args.message = "Сообщение для рассылки"

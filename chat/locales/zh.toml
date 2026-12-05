@@ -617,9 +617,10 @@ args.id = "被封禁地址的 ID"
 description = "解除 IP 封禁"
 
 [command.server.webhook]
+target = "名称 / ID"
 description = "创建、移除或列出大厅 Webhook"
 args.action = "add、remove 或 list"
-args.name = "add 可省略名称，remove 需指定 #ID 或名称"
+args.name = "add 可省略名称，remove 需指定 ID"
 
 [command.server.say]
 args.message = "要广播的消息"

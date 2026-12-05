@@ -619,9 +619,10 @@ args.id = "ID de l'adresse bannie"
 description = "Lève un bannissement d'IP"
 
 [command.server.webhook]
+target = "NOM / ID"
 description = "Crée, supprime ou liste les webhooks du lobby"
 args.action = "add, remove ou list"
-args.name = "Nom facultatif pour add, #ID ou nom pour remove"
+args.name = "Nom facultatif pour add, ID pour remove"
 
 [command.server.say]
 args.message = "Message à diffuser"

@@ -619,9 +619,10 @@ args.id = "ID der gesperrten Adresse"
 description = "Hebt eine IP-Sperre auf"
 
 [command.server.webhook]
+target = "NAME / ID"
 description = "Erstellt, entfernt oder listet Lobby-Webhooks auf"
 args.action = "add, remove oder list"
-args.name = "Optionaler Name für add, #ID oder Name für remove"
+args.name = "Optionaler Name für add, ID für remove"
 
 [command.server.say]
 args.message = "Zu sendende Nachricht"

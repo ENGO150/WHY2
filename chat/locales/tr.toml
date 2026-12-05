@@ -617,9 +617,10 @@ args.id = "Yasaklı adresin ID'si"
 description = "Bir IP yasağını kaldırır"
 
 [command.server.webhook]
+target = "AD / ID"
 description = "Lobi webhook’larını oluşturur, kaldırır veya listeler"
 args.action = "add, remove veya list"
-args.name = "add için isteğe bağlı ad, remove için #ID veya ad"
+args.name = "add için isteğe bağlı ad, remove için ID"
 
 [command.server.say]
 args.message = "Yayınlanacak mesaj"
