@@ -46,11 +46,11 @@ use crate::
 /// Adds missing webhook defaults.
 pub(super) fn install_webhook_defaults(path: &str)
 {
-    let keys = [ "webhook_bind", "webhook_public_url" ];
+    let keys = [ consts::WEBHOOK_BIND_KEY, consts::WEBHOOK_PUBLIC_URL_KEY ];
     if super::with_cached(path, |doc| keys.iter().all(|key| doc.contains_key(key))) { return; }
 
     let defaults = super::DEFAULT_CONFIG.as_table();
-    let (heading, _) = defaults.get_key_value("webhook_bind").expect("Missing webhook default");
+    let (heading, _) = defaults.get_key_value(consts::WEBHOOK_BIND_KEY).expect("Missing webhook default");
     super::with_cached_mut(path, |doc|
     {
         let table = doc.as_table_mut();

@@ -24,6 +24,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! - `client.toml` / `server.toml` — the user-facing settings ([`read_config`]).
 //! - `server_users.toml` — accounts (`users`).
 //! - `server_bans.toml` — bans (`bans`).
+//! - `server_webhooks.toml` — lobby webhooks (`webhooks`).
 //! - `server_keys.toml` — the client's pinned server identities (`keys`).
 //! - `server_messages.bin` — the lobby history (`messages`).
 //! - `server_private_messages.bin` — the private history (`private_messages`).
@@ -44,6 +45,9 @@ pub mod bans;
 
 #[cfg(feature = "server")]
 pub mod settings;
+
+#[cfg(feature = "server")]
+pub(crate) mod webhooks;
 
 #[cfg(feature = "server")]
 pub mod messages;

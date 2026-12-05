@@ -62,6 +62,8 @@ pub const CLIENT_CONFIG: &str          = "/client.toml";                        
 pub const SERVER_USERS_CONFIG: &str    = "/server_users.toml";                        //SERVER USERS CONFIG FILE
 /// Server ban list.
 pub const SERVER_BANS_CONFIG: &str     = "/server_bans.toml";                         //SERVER BANS CONFIG FILE
+/// Lobby webhook registry.
+pub const SERVER_WEBHOOKS_CONFIG: &str = "/server_webhooks.toml";                     //WEBHOOK REGISTRY FILE
 /// Encrypted lobby message history (`config::messages`).
 pub const SERVER_MESSAGES_FILE: &str   = "/server_messages.bin";                      //SERVER MESSAGE HISTORY FILE
 /// Encrypted private message history (`config::private_messages`).
@@ -123,11 +125,14 @@ pub const ACCEPT_RETRY_DELAY: u64      = 100;                                   
 /// Capacity of the channel carrying client events to the UI.
 pub const EVENT_CHANNEL_BOUND: usize   = 1024;                                        //CLIENT UI EVENT BUFFER
 
+pub const WEBHOOK_BIND_KEY: &str       = "webhook_bind";                              //WEBHOOK LISTENER ADDRESS
+pub const WEBHOOK_PUBLIC_URL_KEY: &str = "webhook_public_url";                        //WEBHOOK PUBLIC ORIGIN
+
 /// `server.toml` keys only read at startup; a change to one applies after a restart.
 pub const SERVER_RESTART_SETTINGS: &[&str] =                                          //SERVER SETTINGS THAT REQUIRE
     &["server_ip", "server_port", "enable_voice_chat", "server_username",             //RESTART TO BE APPLIED
       "log_level", "max_upload_size", "max_attachment_size", "max_avatar_size",
-      "max_voice_message_size", "webhook_bind", "webhook_public_url"];
+      "max_voice_message_size", WEBHOOK_BIND_KEY, WEBHOOK_PUBLIC_URL_KEY];
 
 //EMBEDDED ATTACHMENT PLAYBACK
 /// Largest encoded file the client processes for a video thumbnail.

@@ -24,11 +24,9 @@ mod payload;
 
 use std::
 {
-    collections::{ BTreeMap, BTreeSet },
+    collections::BTreeMap,
     convert::Infallible,
-    fs::{ self, OpenOptions },
     net::{ Ipv6Addr, SocketAddr },
-    path::PathBuf,
     sync::{ Arc, Mutex },
     time::{ Duration, Instant },
     fmt::
@@ -41,7 +39,6 @@ use std::
         self,
         Error,
         ErrorKind,
-        Write,
     },
 };
 
@@ -75,13 +72,11 @@ use rand::
 use http_body_util::Full;
 use hyper_util::rt::TokioIo;
 use log::Level;
-use serde::{ Deserialize, Serialize };
 use subtle::ConstantTimeEq;
-use toml_edit::{ de, ser };
 
 use crate::
 {
-    config,
+    config::{ self, webhooks },
     consts as chat_consts,
     crypto,
     misc,
@@ -93,28 +88,11 @@ use crate::
 };
 
 //STRUCTS
-#[derive(Deserialize, Serialize)]
-struct Hook
-{
-    id: u64,
-    token_hash: String,
-    #[serde(skip)]
-    last_post: Option<Instant>,
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum StoredHooks
-{
-    List(Vec<Hook>),
-    Single(Hook),
-}
-
 struct Registry
 {
     base_url: String,
-    path: PathBuf,
-    hooks: BTreeMap<String, Vec<Hook>>,
+    hooks: webhooks::Hooks,
+    last_posts: BTreeMap<u64, Instant>,
 }
 
 //GLOBAL VARIABLES
@@ -124,12 +102,6 @@ static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
 type Rejection = (StatusCode, &'static str);
 
 //FUNCTIONS
-fn valid_name(name: &str) -> bool
-{
-    !name.is_empty() && name.len() <= 32 &&
-        name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
-}
-
 fn token_hash(token: &str) -> String
 {
     misc::hex(&crypto::sha256(token.as_bytes()))
@@ -139,7 +111,7 @@ fn token_hash(token: &str) -> String
 pub async fn start() -> io::Result<()>
 {
     //READ THE BIND ADDRESS
-    let bind: String = config::read_config("webhook_bind");
+    let bind: String = config::read_config(chat_consts::WEBHOOK_BIND_KEY);
     if bind.is_empty()
     {
         return Ok(());
@@ -155,47 +127,14 @@ pub async fn start() -> io::Result<()>
     })?;
 
     //LOAD THE REGISTRY
-    let path = PathBuf::from(misc::get_why2_dir()).join("server_webhooks.toml");
-    let stored: BTreeMap<String, StoredHooks> = match fs::read_to_string(&path)
-    {
-        Ok(data) => de::from_str(&data)
-            .map_err(|error| Error::new(ErrorKind::InvalidData, error))?,
-        Err(error) if error.kind() == ErrorKind::NotFound => BTreeMap::new(),
-        Err(error) => return Err(error),
-    };
-
-    //VALIDATE THE HOOKS
-    let mut ids = BTreeSet::new();
-    let mut hooks = BTreeMap::new();
-    for (name, entry) in stored
-    {
-        let entries = match entry
-        {
-            StoredHooks::List(entries) => entries,
-            StoredHooks::Single(hook) => vec![hook],
-        };
-
-        if !valid_name(&name) || entries.is_empty() || entries.iter().any(|hook|
-        {
-            hook.id == 0 ||
-                hook.id > i64::MAX as u64 ||
-                !ids.insert(hook.id) ||
-                hook.token_hash.len() != 64 ||
-                !hook.token_hash.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
-        })
-        {
-            return Err(Error::new(ErrorKind::InvalidData, "invalid webhook registry"));
-        }
-
-        hooks.insert(name, entries);
-    }
+    let hooks = webhooks::load()?;
 
     //BIND THE LISTENER
     let listener = TcpListener::bind(address).await?;
     let local_address = listener.local_addr()?;
 
     //SET THE PUBLIC URL
-    let configured_url: String = config::read_config("webhook_public_url");
+    let configured_url: String = config::read_config(chat_consts::WEBHOOK_PUBLIC_URL_KEY);
     let base_url = if configured_url.is_empty()
     {
         let local_address = if local_address.ip().is_unspecified()
@@ -227,7 +166,12 @@ pub async fn start() -> io::Result<()>
     };
 
     //START THE LISTENER
-    *REGISTRY.lock().unwrap() = Some(Registry { base_url, path, hooks });
+    *REGISTRY.lock().unwrap() = Some(Registry
+    {
+        base_url,
+        hooks,
+        last_posts: BTreeMap::new(),
+    });
     log::info!("Lobby webhooks listening on {local_address}");
     tokio::spawn(listen(listener));
 
@@ -237,29 +181,6 @@ pub async fn start() -> io::Result<()>
 fn invalid_public_url() -> Error
 {
     Error::new(ErrorKind::InvalidInput, "webhook_public_url must be an HTTP(S) origin")
-}
-
-fn save(registry: &Registry) -> io::Result<()>
-{
-    //WRITE THE TEMPORARY FILE
-    let data = ser::to_string_pretty(&registry.hooks).map_err(Error::other)?;
-    let temporary = registry.path.with_extension(format!("{:016x}.tmp", rand::random::<u64>()));
-    let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
-    let result = (||
-    {
-        file.write_all(data.as_bytes())?;
-        file.sync_all()
-    })();
-    drop(file);
-
-    //REPLACE THE REGISTRY
-    let result = result.and_then(|()| fs::rename(&temporary, &registry.path));
-    if result.is_err()
-    {
-        let _ = fs::remove_file(temporary);
-    }
-
-    result
 }
 
 fn management_error(error: impl Display) -> String
@@ -280,7 +201,7 @@ pub(super) fn manage(action: WebhookAction) -> Option<String>
         {
             //CHECK THE NAME
             let name = name.unwrap_or_else(|| format!("hook-{:016x}", rand::random::<u64>()));
-            if !valid_name(&name)
+            if !webhooks::valid_name(&name)
             {
                 return Some
                 (
@@ -309,14 +230,13 @@ pub(super) fn manage(action: WebhookAction) -> Option<String>
 
             //SAVE THE HOOK
             let hooks = registry.hooks.entry(name.clone()).or_default();
-            hooks.push(Hook
+            hooks.push(webhooks::Hook
             {
                 id,
                 token_hash: hash,
-                last_post: None,
             });
 
-            if let Err(error) = save(registry)
+            if let Err(error) = webhooks::save(&registry.hooks)
             {
                 let hooks = registry.hooks.get_mut(&name).unwrap();
                 hooks.pop();
@@ -368,11 +288,13 @@ fn remove(registry: &mut Registry, id: u64) -> String
     if hooks.is_empty() { registry.hooks.remove(&name); }
 
     //SAVE THE REGISTRY
-    if let Err(error) = save(registry)
+    if let Err(error) = webhooks::save(&registry.hooks)
     {
         registry.hooks.entry(name).or_default().insert(index, hook);
         return management_error(error);
     }
+
+    registry.last_posts.remove(&id);
 
     format!("Webhook #{id} ({name}) removed.")
 }
@@ -517,12 +439,9 @@ fn publish(name: &str, id: u64, hash: &str, payload: payload::Payload) -> Result
     //FIND THE HOOK
     let delay = Duration::from_millis(config::read_config("min_message_delay"));
     let mut registry = REGISTRY.lock().unwrap();
-    let Some(hook) = registry.as_mut().and_then(|registry| registry.hooks.get_mut(name))
-        .and_then(|hooks| hooks.iter_mut().find(|hook| hook.id == id))
-    else
-    {
-        return Err((StatusCode::NOT_FOUND, "Not Found"));
-    };
+    let registry = registry.as_mut().ok_or((StatusCode::NOT_FOUND, "Not Found"))?;
+    let hook = registry.hooks.get(name).and_then(|hooks| hooks.iter().find(|hook| hook.id == id))
+        .ok_or((StatusCode::NOT_FOUND, "Not Found"))?;
 
     //RECHECK THE TOKEN
     if !bool::from(hash.as_bytes().ct_eq(hook.token_hash.as_bytes()))
@@ -531,7 +450,7 @@ fn publish(name: &str, id: u64, hash: &str, payload: payload::Payload) -> Result
     }
 
     //APPLY THE RATE LIMIT
-    if hook.last_post.is_some_and(|last| last.elapsed() < delay)
+    if registry.last_posts.get(&id).is_some_and(|last| last.elapsed() < delay)
     {
         return Err((StatusCode::TOO_MANY_REQUESTS, "Webhook rate limit exceeded"));
     }
@@ -553,7 +472,7 @@ fn publish(name: &str, id: u64, hash: &str, payload: payload::Payload) -> Result
         Ok((attachment, hash, pending))
     }).collect::<Result<Vec<_>, Rejection>>()?;
 
-    hook.last_post = Some(Instant::now());
+    registry.last_posts.insert(id, Instant::now());
     let username = format!("[Webhook] {name}");
 
     //BUILD LOBBY MESSAGES
