@@ -46,6 +46,9 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 use std::
 {
     fs,
+    io,
+    ops::Range,
+    path::Path,
     collections::{ HashMap, HashSet },
     sync::{ LazyLock, Mutex },
     time::{ SystemTime, UNIX_EPOCH },
@@ -169,10 +172,7 @@ impl History
     /// If encoding or writing fails.
     fn save(&self) //ENCRYPT-THEN-MAC THE WHOLE HISTORY
     {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend(wincode::config::serialize(&self.records, consts::PACKET_CONFIG).expect("Encoding message history failed"));
-        let sealed = crypto::encrypt_packet::<{ why2_consts::DEFAULT_GRID_WIDTH }, { why2_consts::DEFAULT_GRID_HEIGHT }>(&bytes, &KEYS);
-
+        let sealed = seal_records(&self.records).expect("Encoding message history failed");
         fs::write(path(), sealed).expect("Saving message history failed");
     }
 
@@ -190,6 +190,15 @@ impl History
 
 //FUNCTIONS
 //PRIVATE
+//SEAL THE HISTORY FILE
+fn seal_records(records: &[Record]) -> io::Result<Vec<u8>>
+{
+    let mut bytes = MAGIC.to_vec();
+    let encoded = wincode::config::serialize(records, consts::PACKET_CONFIG).map_err(io::Error::other)?;
+    bytes.extend(encoded);
+    Ok(crypto::encrypt_packet::<{ why2_consts::DEFAULT_GRID_WIDTH }, { why2_consts::DEFAULT_GRID_HEIGHT }>(&bytes, &KEYS))
+}
+
 /// Returns the path of the history file.
 fn path() -> String //WHERE THE HISTORY IS KEPT
 {
@@ -296,10 +305,70 @@ pub fn store_media(username: &str, filename: &str, media: &MessageMedia, timesta
     }
 }
 
+/// Stores a webhook delivery in one history update.
+pub(crate) fn store_webhook
+(
+    username: &str,
+    timestamp: Option<u64>,
+    entries: &[(&str, Option<[u8; 32]>)],
+    limit: usize,
+    commit_attachments: impl FnOnce(&mut Vec<[u8; 32]>) -> io::Result<()>,
+) -> io::Result<Range<u64>>
+{
+    let mut history = HISTORY.lock().unwrap();
+    let ids = history.next..history.next + entries.len() as u64;
+    if limit == 0
+    {
+        history.next = ids.end;
+        return Ok(ids);
+    }
+
+    //COMMIT THE STAGED FILES
+    let mut committed = Vec::new();
+    if let Err(error) = commit_attachments(&mut committed)
+    {
+        remove_attachments(history.orphans(committed));
+        return Err(error);
+    }
+
+    //APPEND THE DELIVERY
+    let previous_len = history.records.len();
+    history.records.extend(ids.clone().zip(entries).map(|(id, (text, attachment))| Record
+    {
+        id,
+        username: username.to_owned(),
+        text: (*text).to_owned(),
+        attachment: *attachment,
+        timestamp,
+        reply: None,
+        hearts: Vec::new(),
+        edited: false,
+        voice: None,
+        pinned: false,
+    }));
+
+    //SAVE OR ROLL BACK
+    let over = history.records.len().saturating_sub(limit);
+    let saved = seal_records(&history.records[over..])
+        .and_then(|sealed| super::write_atomic(Path::new(&path()), &sealed));
+    if let Err(error) = saved
+    {
+        history.records.truncate(previous_len);
+        remove_attachments(history.orphans(committed));
+        return Err(error);
+    }
+
+    history.next = ids.end;
+    let dropped = history.records.drain(..over).filter_map(|record| record.stored()).collect();
+    remove_attachments(history.orphans(dropped));
+
+    Ok(ids)
+}
+
 //APPEND ONE ENTRY AND REWRITE THE FILE
 /// Appends one record, trims the history to its limit and rewrites the file.
 ///
-/// Files named only by trimmed records are deleted once the lock is released.
+/// Deletes files named only by trimmed records.
 ///
 /// # Returns
 /// The message id.
@@ -335,8 +404,6 @@ fn push(username: &str, text: &str, attachment: Option<[u8; 32]>, voice: Option<
     let orphans = guard.orphans(dropped);
 
     guard.save();
-    drop(guard); //THE FILES ARE NOT THE HISTORY'S BUSINESS
-
     remove_attachments(orphans);
 
     id
@@ -388,8 +455,6 @@ pub fn delete(id: u64) -> bool //REMOVE MESSAGE id AND REWRITE THE FILE
     let orphans = guard.orphans(dropped);
 
     guard.save();
-    drop(guard);
-
     remove_attachments(orphans);
 
     true

@@ -22,10 +22,14 @@ use std::time::Duration;
 
 //LISTENER
 pub(super) const MAX_CONNECTIONS: usize        = 32;                        //CONCURRENT HTTP CONNECTIONS
-pub(super) const CONNECTION_TIMEOUT: Duration  = Duration::from_secs(15);   //HTTP CONNECTION DEADLINE
+pub(super) const REQUEST_TIMEOUT: Duration     = Duration::from_secs(15);   //HTTP HEADER AND BODY DEADLINE
+
+//HTTP FORMAT
+pub(super) const PATH_PREFIX: &str             = "/webhooks/";              //WEBHOOK ROUTE PREFIX
+pub(super) const TOKEN_BYTES: usize            = 32;                        //RANDOM TOKEN SIZE
+pub(super) const PAYLOAD_JSON_FIELD: &str      = "payload_json";            //MULTIPART JSON FIELD
 
 //PAYLOAD
-pub(super) const PAYLOAD_JSON_FIELD: &str      = "payload_json";            //MULTIPART JSON FIELD
 pub(super) const MAX_JSON_BYTES: usize         = 64 * 1024;                 //JSON BODY LIMIT
 pub(super) const MAX_FILES: usize              = 10;                        //FILES PER REQUEST
 pub(super) const MAX_TEXT_MESSAGES: usize      = 16;                        //MESSAGES PER REQUEST

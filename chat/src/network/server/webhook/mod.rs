@@ -27,13 +27,9 @@ use std::
     collections::BTreeMap,
     convert::Infallible,
     net::{ Ipv6Addr, SocketAddr },
-    sync::{ Arc, Mutex },
+    sync::{ Arc, Mutex as MutexSync },
     time::{ Duration, Instant },
-    fmt::
-    {
-        Display,
-        Write as _,
-    },
+    fmt::Display,
     io::
     {
         self,
@@ -45,7 +41,7 @@ use std::
 use tokio::
 {
     net::TcpListener,
-    sync::Semaphore,
+    sync::{ Mutex, Semaphore },
     task,
     time,
 };
@@ -70,7 +66,7 @@ use rand::
 };
 
 use http_body_util::Full;
-use hyper_util::rt::TokioIo;
+use hyper_util::rt::{ TokioIo, TokioTimer };
 use log::Level;
 use subtle::ConstantTimeEq;
 
@@ -82,7 +78,7 @@ use crate::
     misc,
     network::
     {
-        codes::{ MessageMedia, WebhookAction },
+        codes::{ PacketCode, WebhookAction },
         file::server as file,
     },
 };
@@ -92,11 +88,19 @@ struct Registry
 {
     base_url: String,
     hooks: webhooks::Hooks,
-    last_posts: BTreeMap<u64, Instant>,
+    deliveries: BTreeMap<u64, Arc<Mutex<Delivery>>>
+}
+
+#[derive(Default)]
+struct Delivery
+{
+    last_post: Option<Instant>,
+    revoked: bool,
 }
 
 //GLOBAL VARIABLES
-static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
+static REGISTRY: Mutex<Option<Registry>> = Mutex::const_new(None);
+static CHANGES: MutexSync<()> = MutexSync::new(());
 
 //TYPES
 type Rejection = (StatusCode, &'static str);
@@ -166,12 +170,8 @@ pub async fn start() -> io::Result<()>
     };
 
     //START THE LISTENER
-    *REGISTRY.lock().unwrap() = Some(Registry
-    {
-        base_url,
-        hooks,
-        last_posts: BTreeMap::new(),
-    });
+    let deliveries = hooks.values().flatten().map(|hook| (hook.id, Arc::default())).collect();
+    *REGISTRY.lock().await = Some(Registry { base_url, hooks, deliveries });
     log::info!("Lobby webhooks listening on {local_address}");
     tokio::spawn(listen(listener));
 
@@ -190,113 +190,130 @@ fn management_error(error: impl Display) -> String
 }
 
 /// Handles an owner request.
-pub(super) fn manage(action: WebhookAction) -> Option<String>
+pub(super) async fn manage(action: WebhookAction) -> Option<String>
 {
-    let mut registry = REGISTRY.lock().unwrap();
-    let registry = registry.as_mut()?;
-
-    Some(match action
+    task::spawn_blocking(move ||
     {
-        WebhookAction::Add { name } =>
+        let _changes = CHANGES.lock().unwrap();
+        match action
         {
-            //CHECK THE NAME
-            let name = name.unwrap_or_else(|| format!("hook-{:016x}", rand::random::<u64>()));
-            if !webhooks::valid_name(&name)
-            {
-                return Some
-                (
-                    "Use 1–32 ASCII letters, digits, underscores, or hyphens for the webhook name."
-                        .to_owned(),
-                );
-            }
-
-            //ASSIGN THE ID
-            let id = registry.hooks.values().flatten().map(|hook| hook.id).max().unwrap_or(0) + 1;
-            if id > i64::MAX as u64
-            {
-                return Some("No more webhook IDs are available.".to_owned());
-            }
-
-            //GENERATE THE TOKEN
-            let mut secret = [0; 32];
-            if let Err(error) = SysRng.try_fill_bytes(&mut secret)
-            {
-                return Some(management_error(error));
-            }
-
-            let token = misc::hex(&secret);
-            let hash = token_hash(&token);
-            let url = format!("{}/webhooks/{name}/{token}", registry.base_url);
-
-            //SAVE THE HOOK
-            let hooks = registry.hooks.entry(name.clone()).or_default();
-            hooks.push(webhooks::Hook
-            {
-                id,
-                token_hash: hash,
-            });
-
-            if let Err(error) = webhooks::save(&registry.hooks)
-            {
-                let hooks = registry.hooks.get_mut(&name).unwrap();
-                hooks.pop();
-                if hooks.is_empty() { registry.hooks.remove(&name); }
-
-                return Some(management_error(error));
-            }
-
-            format!("Webhook #{id} ({name}) created. Copy this private URL now.\n{url}")
-        },
-
-        WebhookAction::RemoveById { id } => remove(registry, id),
-
-        WebhookAction::List if registry.hooks.is_empty() => "No lobby webhooks.".to_owned(),
-        WebhookAction::List =>
-        {
-            //LIST HOOKS BY ID
-            let mut hooks: Vec<_> = registry.hooks.iter()
-                .flat_map(|(name, hooks)| hooks.iter().map(move |hook| (hook.id, name)))
-                .collect();
-            hooks.sort_unstable_by_key(|(id, _)| *id);
-
-            let mut message = "Lobby webhooks:".to_owned();
-            for (id, name) in hooks
-            {
-                let _ = write!(message, "\n#{id}  {name}");
-            }
-
-            message
-        },
-    })
+            WebhookAction::Add { name } => add(name),
+            WebhookAction::List => list(),
+            WebhookAction::RemoveById { id } => remove(id),
+        }
+    }).await.unwrap_or_else(|error| Some(management_error(error)))
 }
 
-fn remove(registry: &mut Registry, id: u64) -> String
+fn add(name: Option<String>) -> Option<String>
 {
-    //FIND THE HOOK BY ID
-    let Some((name, index)) = registry.hooks.iter().find_map(|(name, hooks)|
+    let (base_url, mut hooks) =
     {
-        hooks.iter().position(|hook| hook.id == id).map(|index| (name.clone(), index))
-    })
-    else
-    {
-        return "Webhook not found.".to_owned();
+        let registry = REGISTRY.blocking_lock();
+        let registry = registry.as_ref()?;
+        (registry.base_url.clone(), registry.hooks.clone())
     };
 
-    //REMOVE ONLY THE MATCHING HOOK
-    let hooks = registry.hooks.get_mut(&name).unwrap();
-    let hook = hooks.remove(index);
-    if hooks.is_empty() { registry.hooks.remove(&name); }
-
-    //SAVE THE REGISTRY
-    if let Err(error) = webhooks::save(&registry.hooks)
+    //CHECK THE NAME
+    let name = name.unwrap_or_else(|| format!("hook-{:016x}", rand::random::<u64>()));
+    if !webhooks::valid_name(&name)
     {
-        registry.hooks.entry(name).or_default().insert(index, hook);
-        return management_error(error);
+        return Some("Use 1–32 ASCII letters, digits, underscores, or hyphens for the webhook name.".to_owned());
     }
 
-    registry.last_posts.remove(&id);
+    //ASSIGN THE ID
+    let id = hooks.values().flatten().map(|hook| hook.id).max().unwrap_or(0) + 1;
+    if id > i64::MAX as u64
+    {
+        return Some("No more webhook IDs are available.".to_owned());
+    }
 
-    format!("Webhook #{id} ({name}) removed.")
+    //GENERATE THE TOKEN
+    let mut secret = [0; consts::TOKEN_BYTES];
+    if let Err(error) = SysRng.try_fill_bytes(&mut secret)
+    {
+        return Some(management_error(error));
+    }
+
+    let token = misc::hex(&secret);
+    let hash = token_hash(&token);
+    let prefix = consts::PATH_PREFIX;
+    let url = format!("{base_url}{prefix}{name}/{token}");
+
+    //SAVE THE HOOK
+    hooks.entry(name.clone()).or_default().push(webhooks::Hook { id, token_hash: hash });
+    if let Err(error) = webhooks::save(&hooks)
+    {
+        return Some(management_error(error));
+    }
+
+    //PUBLISH THE REGISTRY
+    let mut registry = REGISTRY.blocking_lock();
+    let registry = registry.as_mut()?;
+    registry.hooks = hooks;
+    registry.deliveries.insert(id, Arc::default());
+
+    Some(format!("Webhook #{id} ({name}) created. Copy this private URL now.\n{url}"))
+}
+
+fn list() -> Option<String>
+{
+    let registry = REGISTRY.blocking_lock();
+    let registry = registry.as_ref()?;
+
+    //LIST HOOKS BY ID
+    let mut hooks: Vec<_> = registry.hooks.iter()
+        .flat_map(|(name, hooks)| hooks.iter().map(move |hook| (hook.id, name.clone())))
+        .collect();
+    hooks.sort_unstable_by_key(|(id, _)| *id);
+
+    if hooks.is_empty() { return Some("No lobby webhooks.".to_owned()); }
+
+    let mut message = "Lobby webhooks:".to_owned();
+    for (id, name) in hooks
+    {
+        message.push_str(&format!("\n#{id}  {name}"));
+    }
+
+    Some(message)
+}
+
+fn remove(id: u64) -> Option<String>
+{
+    //WAIT FOR THE ACTIVE DELIVERY
+    let delivery =
+    {
+        let registry = REGISTRY.blocking_lock();
+        registry.as_ref()?.deliveries.get(&id).cloned()
+    };
+    let Some(delivery) = delivery else { return Some("Webhook not found.".to_owned()) };
+    let mut state = delivery.blocking_lock();
+    if state.revoked { return Some("Webhook not found.".to_owned()); }
+
+    //FIND THE HOOK BY ID
+    let mut hooks = REGISTRY.blocking_lock().as_ref()?.hooks.clone();
+    let (name, index) = hooks.iter().find_map(|(name, entries)|
+    {
+        entries.iter().position(|hook| hook.id == id).map(|index| (name.clone(), index))
+    }).expect("active webhook missing from registry");
+
+    //SAVE THE REMOVAL
+    let entries = hooks.get_mut(&name).unwrap();
+    entries.remove(index);
+    if entries.is_empty() { hooks.remove(&name); }
+
+    if let Err(error) = webhooks::save(&hooks)
+    {
+        return Some(management_error(error));
+    }
+
+    //REVOKE THE HOOK
+    let mut registry = REGISTRY.blocking_lock();
+    let registry = registry.as_mut()?;
+    state.revoked = true;
+    registry.hooks = hooks;
+    registry.deliveries.remove(&id);
+
+    Some(format!("Webhook #{id} ({name}) removed."))
 }
 
 async fn listen(listener: TcpListener)
@@ -324,7 +341,8 @@ async fn listen(listener: TcpListener)
         tokio::spawn(async move
         {
             let _permit = permit;
-            let connection = http1::Builder::new().keep_alive(false).serve_connection
+            let connection = http1::Builder::new().keep_alive(false)
+                .timer(TokioTimer::new()).header_read_timeout(consts::REQUEST_TIMEOUT).serve_connection
             (
                 TokioIo::new(stream),
                 service::service_fn(move |request| async move
@@ -366,21 +384,18 @@ async fn listen(listener: TcpListener)
                 }),
             );
 
-            //LIMIT CONNECTION TIME
-            match time::timeout(consts::CONNECTION_TIMEOUT, connection).await
+            if connection.await.is_err()
             {
-                Ok(Ok(())) => {},
-                Ok(Err(_)) => log::debug!("Webhook HTTP connection failed from {peer_addr}"),
-                Err(_) => log::debug!("Webhook HTTP connection timed out from {peer_addr}"),
+                log::debug!("Webhook HTTP connection failed from {peer_addr}");
             }
         });
     }
 }
 
-fn credentials(request: &Request<Incoming>) -> Result<(String, u64, String), StatusCode>
+async fn credentials(request: &Request<Incoming>) -> Result<(String, Arc<Mutex<Delivery>>), StatusCode>
 {
     //PARSE THE ROUTE
-    let path = request.uri().path().strip_prefix("/webhooks/").ok_or(StatusCode::NOT_FOUND)?;
+    let path = request.uri().path().strip_prefix(consts::PATH_PREFIX).ok_or(StatusCode::NOT_FOUND)?;
     let (name, path_token) = match path.split_once('/')
     {
         Some((name, token)) => (name, Some(token)),
@@ -388,11 +403,9 @@ fn credentials(request: &Request<Incoming>) -> Result<(String, u64, String), Sta
     };
 
     //FIND THE HOOK
-    let registry = REGISTRY.lock().unwrap();
-    let hooks = registry
-        .as_ref()
-        .and_then(|registry| registry.hooks.get(name))
-        .ok_or(StatusCode::NOT_FOUND)?;
+    let registry = REGISTRY.lock().await;
+    let registry = registry.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let hooks = registry.hooks.get(name).ok_or(StatusCode::NOT_FOUND)?;
     if request.method() != Method::POST
     {
         return Err(StatusCode::METHOD_NOT_ALLOWED);
@@ -414,86 +427,112 @@ fn credentials(request: &Request<Incoming>) -> Result<(String, u64, String), Sta
     let hook = hooks.iter().find(|hook| bool::from(hash.as_bytes().ct_eq(hook.token_hash.as_bytes())))
         .ok_or(StatusCode::FORBIDDEN)?;
 
-    Ok((name.to_owned(), hook.id, hash))
+    Ok((name.to_owned(), registry.deliveries[&hook.id].clone()))
 }
 
 async fn receive(request: Request<Incoming>) -> Result<(), Rejection>
 {
     //AUTHENTICATE THE REQUEST
-    let (name, id, hash) = credentials(&request).map_err(|status|
+    let (name, delivery) = credentials(&request).await.map_err(|status|
         (status, status.canonical_reason().unwrap_or("Webhook request rejected")))?;
 
     //READ THE PAYLOAD
-    let payload = payload::read(request).await?;
+    let payload = time::timeout(consts::REQUEST_TIMEOUT, payload::read(request)).await
+        .map_err(|_| (StatusCode::REQUEST_TIMEOUT, "Webhook request body timed out"))??;
 
     //PUBLISH TO THE LOBBY
-    task::spawn_blocking(move || publish(&name, id, &hash, payload)).await.unwrap_or_else(|error|
+    let mut state = delivery.try_lock_owned()
+        .map_err(|_| (StatusCode::TOO_MANY_REQUESTS, "A webhook delivery is already in progress"))?;
+    task::spawn_blocking(move || publish(&name, &mut state, payload)).await.unwrap_or_else(|error|
     {
         log::error!("Webhook publishing task failed: {error}");
         Err((StatusCode::INTERNAL_SERVER_ERROR, "Could not publish the webhook"))
     })
 }
 
-fn publish(name: &str, id: u64, hash: &str, payload: payload::Payload) -> Result<(), Rejection>
+fn publish(name: &str, state: &mut Delivery, payload: payload::Payload) -> Result<(), Rejection>
 {
-    //FIND THE HOOK
-    let delay = Duration::from_millis(config::read_config("min_message_delay"));
-    let mut registry = REGISTRY.lock().unwrap();
-    let registry = registry.as_mut().ok_or((StatusCode::NOT_FOUND, "Not Found"))?;
-    let hook = registry.hooks.get(name).and_then(|hooks| hooks.iter().find(|hook| hook.id == id))
-        .ok_or((StatusCode::NOT_FOUND, "Not Found"))?;
-
-    //RECHECK THE TOKEN
-    if !bool::from(hash.as_bytes().ct_eq(hook.token_hash.as_bytes()))
+    //CHECK THE CURRENT HOOK
+    if state.revoked
     {
-        return Err((StatusCode::FORBIDDEN, "Forbidden"));
+        return Err((StatusCode::NOT_FOUND, "Not Found"));
     }
 
-    //APPLY THE RATE LIMIT
-    if registry.last_posts.get(&id).is_some_and(|last| last.elapsed() < delay)
+    let delay = Duration::from_millis(config::read_config("min_message_delay"));
+    if state.last_post.is_some_and(|last| last.elapsed() < delay)
     {
         return Err((StatusCode::TOO_MANY_REQUESTS, "Webhook rate limit exceeded"));
     }
 
     //STAGE THE ATTACHMENTS
-    let kept = file::keep_public_media(&None) && config::read_config::<usize>("max_persistent_messages") > 0;
+    let limit = if file::keep_public_media(&None)
+    {
+        config::read_config::<usize>("max_persistent_messages")
+    } else { 0 };
     let storage_error = |error|
     {
-        log::error!("Could not store attachment for webhook {name}: {error}");
-        (StatusCode::INTERNAL_SERVER_ERROR, "Could not store the webhook attachment")
+        log::error!("Could not store webhook delivery: {error}");
+        (StatusCode::INTERNAL_SERVER_ERROR, "Could not store the webhook delivery")
     };
 
-    let attachments = payload.attachments.into_iter().map(|attachment|
+    let mut pending = Vec::new();
+    let mut attachments = Vec::new();
+    for attachment in payload.attachments
     {
         let hash = crypto::sha256(&attachment.data);
-        let pending = kept.then(|| file::stage_attachment(&hash, &attachment.data))
-            .transpose().map_err(storage_error)?;
-
-        Ok((attachment, hash, pending))
-    }).collect::<Result<Vec<_>, Rejection>>()?;
-
-    registry.last_posts.insert(id, Instant::now());
-    let username = format!("[Webhook] {name}");
-
-    //BUILD LOBBY MESSAGES
-    let mut packets: Vec<_> = payload.messages.into_iter()
-        .map(|text| super::message_packet(&username, u32::MAX as usize, None, text, None)).collect();
-
-    //ADD ATTACHMENT MESSAGES
-    for (attachment, hash, pending) in attachments
-    {
-        if let Some(pending) = pending
+        if limit > 0
         {
-            pending.commit().map_err(storage_error)?;
+            pending.push((hash, file::stage_attachment(&hash, &attachment.data).map_err(storage_error)?));
         }
 
-        packets.push(file::public_media_packet(&username, attachment.filename, MessageMedia::File(hash),
-            Some(attachment.data), None, kept));
+        attachments.push((attachment, hash));
     }
 
+    //SAVE THE DELIVERY
+    let username = format!("[Webhook] {name}");
+    let timestamp = config::messages::timestamp();
+    let mut entries: Vec<_> = payload.messages.iter().map(|text| (text.as_str(), None)).collect();
+    entries.extend(attachments.iter().map(|(attachment, hash)| (attachment.filename.as_str(), Some(*hash))));
+
+    let mut ids = config::messages::store_webhook(&username, timestamp, &entries, limit, |committed|
+    {
+        for (hash, file) in pending
+        {
+            if file.commit()? { committed.push(hash); }
+        }
+
+        Ok(())
+    }).map_err(storage_error)?;
+
+    //BUILD THE LOBBY PACKETS
+    let colors = config::users::colors(&username);
+    let mut packets: Vec<_> = payload.messages.into_iter().zip(&mut ids).map(|(text, message_id)| PacketCode::Message
+    {
+        text,
+        username: username.clone(),
+        id: u32::MAX as usize,
+        message_id,
+        colors: colors.clone(),
+        channel: Some(None),
+        timestamp,
+        reply: None,
+    }).collect();
+    packets.extend(attachments.into_iter().zip(ids).map(|((attachment, hash), message_id)| PacketCode::AttachmentDisplay
+    {
+        username: username.clone(),
+        filename: attachment.filename,
+        message_id,
+        hash,
+        data: Some(attachment.data),
+        username_color: colors.username_color,
+        channel: Some(None),
+        timestamp,
+    }));
+
     //BROADCAST THE MESSAGES
+    state.last_post = Some(Instant::now());
     super::send_packets_to_all(packets, None);
-    log::info!("Webhook {name} posted to the lobby");
+    log::info!("Webhook posted to the lobby");
 
     Ok(())
 }

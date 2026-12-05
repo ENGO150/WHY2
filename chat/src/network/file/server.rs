@@ -703,9 +703,12 @@ pub(crate) struct PendingAttachment
 
 impl PendingAttachment
 {
-    pub(crate) fn commit(self) -> io::Result<()>
+    pub(crate) fn commit(self) -> io::Result<bool>
     {
-        sfs::rename(&self.pending, &self.target)
+        let new_file = !self.target.try_exists()?;
+        sfs::rename(&self.pending, &self.target)?;
+
+        Ok(new_file)
     }
 }
 
@@ -739,7 +742,7 @@ pub(crate) fn stage_attachment(hash: &[u8; 32], data: &[u8]) -> io::Result<Pendi
             file.write_all(&bytes)?;
         }
         file.write_all(&crypto::disk_tag(mac, data.len() as u64))?;
-        file.flush()
+        file.sync_all()
     })();
     drop(file);
 

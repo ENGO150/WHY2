@@ -383,7 +383,7 @@ impl<'a, 's> ClientSession<'a, 's>
                     PacketCode::InvalidUsage
                 } else
                 {
-                    match server::webhook::manage(action)
+                    match server::webhook::manage(action).await
                     {
                         Some(message) => PacketCode::ServerWebhookReply { message },
                         None => PacketCode::InvalidFeature,
