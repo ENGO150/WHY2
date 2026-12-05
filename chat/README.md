@@ -6,7 +6,7 @@ A terminal client and server for encrypted text, voice, screen sharing and file 
 [![why2-chat](https://img.shields.io/crates/v/why2-chat?label=why2-chat&style=flat-square)](https://crates.io/crates/why2-chat)
 [![license](https://img.shields.io/badge/license-GPLv3-blue?style=flat-square)](https://git.satan.red/ENGO150/WHY2/-/blob/stable/LICENSE)
 
-[Features](#features) · [Build](#build) · [Run](#run) · [Commands](#commands) · [Security](#security) · [Links](#links)
+[Features](#features) · [Build](#build) · [Run](#run) · [Commands](#commands) · [Lobby webhooks](#lobby-webhooks) · [Security](#security) · [Links](#links)
 
 ## Features
 
@@ -75,6 +75,7 @@ docker compose -f chat/docker-compose.yml up -d
 |:---|:---|
 | `client.toml`, `server.toml` | Settings |
 | `server_users.toml`, `server_bans.toml` | Accounts and bans |
+| `server_webhooks.toml` | Lobby webhook IDs, names, and token hashes |
 | `server_keys/` | Server identity |
 | `server_history_key`, `server_image_key` | At-rest keys |
 | `server_messages.bin`, `server_images/` | Stored lobby history and pictures |
@@ -121,7 +122,7 @@ With `persistent_private_messages` enabled, private messages are kept encrypted 
 
 Inside a PM, use `/upload report.pdf` to keep a file in private history or `/upload report.pdf false` to send it live. Use `/download p<id>` to save a received file. Both accounts can open the file. Persistent uploads require both `persistent_messages` and `persistent_private_messages`, plus a nonzero `max_persistent_private_messages`. Private files use the chat attachment size limit. Both accounts must be connected to send a live file. Either participant can download it while the sender remains connected. The server revokes access and removes its temporary copy when the sender disconnects. Voice notes sent with `/record` are retained when both persistence settings allow it and sent live otherwise.
 
-PM message IDs have a `p` prefix, such as `#p12`, and are local to each account. The same PM can have different IDs for its two participants; unrelated conversations do not advance your counter. Stored PMs support `/heart p12`, `/hearts p12`, `/edit p12 new text`, `/delete p12`, and `/reply p12 answer`. Only the author may edit or delete a PM; either participant may react. Replies and action updates stay between the two accounts, and changes are kept for offline participants.
+PM message IDs use a `p` prefix and are local to each account. The interface displays `#p12`; use `p12` in commands. The same PM can have different IDs for its two participants; unrelated conversations do not advance your counter. Stored PMs support `/heart p12`, `/hearts p12`, `/edit p12 new text`, `/delete p12`, and `/reply p12 answer`. Only the author may edit or delete a PM; either participant may react. Replies and action updates stay between the two accounts, and changes are kept for offline participants.
 
 With `client_voice`, click an audio/video attachment caption or use `/play <message-id>` to play it inline. The embedded player supports MP3, WAV/PCM, FLAC, AAC/M4A, ALAC, Ogg/Vorbis, and mono/stereo Opus. Video supports H.264, HEVC/H.265, VP9, and Motion JPEG in MP4/M4V, MOV, MKV, or WebM containers as appropriate for each codec (up to 4096 × 2160, 60,000 samples). MOV is a container: ProRes and other unsupported codecs still require downloading the file. VP8 and AV1 are not supported. Videos show a still thumbnail before playback, following the image-preview setting. Video uses terminal image rendering; audio shares the voice-message output device and volume. It needs neither an external player nor `client_screen`. Decode support is the same on Linux, Windows, and macOS; terminal graphics support determines how video is displayed. Encoded attachments are shared in memory for seeking, while decoded audio and video use bounded queues. Playback has play/stop controls; pause and seeking are not implemented.
 
@@ -137,6 +138,22 @@ With `client_voice`, click an audio/video attachment caption or use `/play <mess
 | `/server settings`, `/server icon [path]` | Owner |
 
 </details>
+
+## Lobby webhooks
+
+Set `webhook_bind = "127.0.0.1:1205"` in `/server settings` or `server.toml`, then restart.
+For remote integrations, forward `/webhooks/` through an HTTPS reverse proxy and set
+`webhook_public_url` to its public origin.
+
+Owners can use `/server webhook add [name]`, `/server webhook list`, and
+`/server webhook remove <id>`. The add command shows the secret URL once.
+
+```sh
+curl -i 'PRIVATE_WEBHOOK_URL' -H 'Content-Type: application/json' --data '{"text":"Build passed"}'
+```
+
+A successful POST returns HTTP 204. WHY2 also accepts GitLab push events, Discord-style
+`content` and `embeds`, and multipart `files[n]` uploads. Remote embed images are ignored.
 
 ## Security
 
