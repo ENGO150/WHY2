@@ -131,6 +131,16 @@ quit = "サーバーから切断しました。"
 logged_out = "ログアウトしました。"
 server_quit = "サーバーが通信を終了しました。"
 
+[event.webhook]
+created = "Webhook #{id}（{name}）を作成しました。今すぐ非公開 URL をコピーしてください。"
+removed = "Webhook #{id}（{name}）を削除しました。"
+list = "ロビーの Webhook:"
+empty = "ロビーに Webhook はありません。"
+not_found = "Webhook が見つかりません。"
+invalid_name = "Webhook 名には ASCII の英数字、アンダースコア、ハイフンを 1～{max} 文字使用してください。"
+id_limit = "割り当て可能な Webhook ID がありません。"
+failed = "Webhook の変更を完了できませんでした。"
+
 [event.tofu_skip]
 title = "セキュリティ警告：不明なサーバー ID"
 body = "ToFU 検証が無効なため、サーバーの ID 鍵を検証できません。下の ID 鍵に見覚えがない場合は、すぐに切断してください！"

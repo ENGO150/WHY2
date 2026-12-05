@@ -144,6 +144,16 @@ quit = "Disconnected from the server."
 logged_out = "Logged out."
 server_quit = "Server quit communication."
 
+[event.webhook]
+created = "Webhook #{id} ({name}) created. Copy this private URL now."
+removed = "Webhook #{id} ({name}) removed."
+list = "Lobby webhooks:"
+empty = "No lobby webhooks."
+not_found = "Webhook not found."
+invalid_name = "Use 1–{max} ASCII letters, digits, underscores, or hyphens for the webhook name."
+id_limit = "No more webhook IDs are available."
+failed = "Could not complete the webhook change."
+
 [event.tofu_skip]
 title = "SECURITY WARNING: UNKNOWN SERVER IDENTITY"
 body = "The server's identity key cannot be verified due to disabled ToFU verification. If you don't recognize the identity key below, disconnect immediately!"

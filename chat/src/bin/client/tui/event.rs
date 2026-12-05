@@ -34,10 +34,18 @@ use crate::
 {
     t,
     tn,
+    consts as chat_consts,
     options,
     network::
     {
-        codes::{ MessageColors, MessageMedia, OnlineUser, StoredPrivateMessage },
+        codes::
+        {
+            MessageColors,
+            MessageMedia,
+            OnlineUser,
+            StoredPrivateMessage,
+            WebhookReply,
+        },
         client::{ ClientEvent, image as client_image },
     },
 };
@@ -479,12 +487,43 @@ impl App
                 ]));
             },
 
-            ClientEvent::ServerWebhookReply { message } =>
+            ClientEvent::ServerWebhookReply { reply } =>
             {
-                for line in message.lines()
+                let message = match reply
                 {
-                    self.push_styled(line, theme::notice());
-                }
+                    WebhookReply::Created { id, name, url } =>
+                    {
+                        self.push_styled(t!("event.webhook.created", id, name), theme::notice());
+                        url
+                    },
+
+                    WebhookReply::Removed { id, name } => t!("event.webhook.removed", id, name),
+
+                    WebhookReply::List { hooks } =>
+                    {
+                        if hooks.is_empty()
+                        {
+                            self.push_styled(t!("event.webhook.empty"), theme::notice());
+                        } else
+                        {
+                            self.push_styled(t!("event.webhook.list"), theme::notice());
+                            for (id, name) in hooks
+                            {
+                                self.push_styled(format!("#{id}  {name}"), theme::notice());
+                            }
+                        }
+
+                        return;
+                    },
+
+                    WebhookReply::NotFound => t!("event.webhook.not_found").to_owned(),
+                    WebhookReply::InvalidName =>
+                        t!("event.webhook.invalid_name", max = chat_consts::MAX_WEBHOOK_NAME_BYTES),
+                    WebhookReply::IdLimit => t!("event.webhook.id_limit").to_owned(),
+                    WebhookReply::Failed => t!("event.webhook.failed").to_owned(),
+                };
+
+                self.push_styled(message, theme::notice());
             },
 
             //A ROLE WAS SET, ON US OR ON SOMEBODY ELSE

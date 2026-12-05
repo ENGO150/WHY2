@@ -665,7 +665,7 @@ pub enum PacketCode //CONTROL CODES
     /// Requests a lobby webhook change or list from the server.
     ServerWebhook { action: WebhookAction },
     /// Returns webhook management output only to the requesting session.
-    ServerWebhookReply { message: String },
+    ServerWebhookReply { reply: WebhookReply },
 }
 
 /// Operations available to server owners for lobby webhooks.
@@ -680,6 +680,26 @@ pub enum WebhookAction
     /// Revokes a webhook by ID.
     #[wincode(tag = 3)]
     RemoveById { id: u64 },
+}
+
+/// Result of a webhook management command.
+#[derive(SchemaWrite, SchemaRead, Clone)]
+pub enum WebhookReply
+{
+    /// A webhook was created.
+    Created { id: u64, name: String, url: String },
+    /// A webhook was revoked.
+    Removed { id: u64, name: String },
+    /// Webhook IDs and names.
+    List { hooks: Vec<(u64, String)> },
+    /// The ID was not found.
+    NotFound,
+    /// The name failed validation.
+    InvalidName,
+    /// No more IDs can be assigned.
+    IdLimit,
+    /// The change failed.
+    Failed,
 }
 
 //IMPLEMENTATIONS

@@ -131,6 +131,16 @@ quit = "已与服务器断开连接。"
 logged_out = "已登出。"
 server_quit = "服务器已终止通信。"
 
+[event.webhook]
+created = "已创建 Webhook #{id}（{name}）。请立即复制私密 URL。"
+removed = "已移除 Webhook #{id}（{name}）。"
+list = "大厅 Webhook："
+empty = "大厅没有 Webhook。"
+not_found = "未找到 Webhook。"
+invalid_name = "Webhook 名称须使用 1 至 {max} 个 ASCII 字母、数字、下划线或连字符。"
+id_limit = "没有可用的 Webhook ID。"
+failed = "无法完成 Webhook 更改。"
+
 [event.tofu_skip]
 title = "安全警告：未知的服务器身份"
 body = "由于 ToFU 验证已关闭，无法验证服务器的身份密钥。如果你不认识下方的身份密钥，请立即断开连接！"

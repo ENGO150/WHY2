@@ -131,6 +131,16 @@ quit = "Rozłączono z serwerem."
 logged_out = "Wylogowano."
 server_quit = "Serwer zakończył komunikację."
 
+[event.webhook]
+created = "Utworzono webhook #{id} ({name}). Skopiuj teraz jego prywatny URL."
+removed = "Usunięto webhook #{id} ({name})."
+list = "Webhooki lobby:"
+empty = "W lobby nie ma webhooków."
+not_found = "Nie znaleziono webhooka."
+invalid_name = "Nazwa webhooka może mieć od 1 do {max} liter ASCII, cyfr, podkreśleń lub łączników."
+id_limit = "Brak dostępnych identyfikatorów webhooków."
+failed = "Nie udało się zmienić webhooka."
+
 [event.tofu_skip]
 title = "OSTRZEŻENIE BEZPIECZEŃSTWA: NIEZNANA TOŻSAMOŚĆ SERWERA"
 body = "Klucza tożsamości serwera nie można zweryfikować, ponieważ weryfikacja ToFU jest wyłączona. Jeśli nie rozpoznajesz poniższego klucza tożsamości, natychmiast się rozłącz!"

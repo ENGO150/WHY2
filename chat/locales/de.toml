@@ -131,6 +131,16 @@ quit = "Vom Server getrennt."
 logged_out = "Abgemeldet."
 server_quit = "Der Server hat die Kommunikation beendet."
 
+[event.webhook]
+created = "Webhook #{id} ({name}) wurde erstellt. Kopiere jetzt die private URL."
+removed = "Webhook #{id} ({name}) wurde entfernt."
+list = "Lobby-Webhooks:"
+empty = "Es gibt keine Lobby-Webhooks."
+not_found = "Webhook wurde nicht gefunden."
+invalid_name = "Der Webhook-Name muss 1 bis {max} ASCII-Buchstaben, Ziffern, Unterstriche oder Bindestriche enthalten."
+id_limit = "Es können keine weiteren Webhook-IDs vergeben werden."
+failed = "Die Webhook-Änderung konnte nicht durchgeführt werden."
+
 [event.tofu_skip]
 title = "SICHERHEITSWARNUNG: UNBEKANNTE SERVERIDENTITÄT"
 body = "Der Identitätsschlüssel des Servers kann nicht überprüft werden, da die ToFU-Überprüfung deaktiviert ist. Wenn du den Identitätsschlüssel unten nicht erkennst, trenne sofort die Verbindung!"

@@ -96,6 +96,7 @@ use crate::
         codes::
         {
             PacketCode,
+            WebhookReply,
             MessageColors,
             StoredMessage,
             ChatUpload,
@@ -325,7 +326,7 @@ pub enum ClientEvent
         message: String,
     },                                                           //SERVER MESSAGE
     /// Private output from a lobby webhook management command.
-    ServerWebhookReply { message: String },
+    ServerWebhookReply { reply: WebhookReply },
     /// A role was set.
     Role
     {
@@ -1317,9 +1318,9 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
                 tx.send(ClientEvent::ServerSay { message }).await.unwrap();
             }
 
-            PacketCode::ServerWebhookReply { message } =>
+            PacketCode::ServerWebhookReply { reply } =>
             {
-                tx.send(ClientEvent::ServerWebhookReply { message }).await.unwrap();
+                tx.send(ClientEvent::ServerWebhookReply { reply }).await.unwrap();
             },
 
             //A ROLE WAS SET, ON US OR ON SOMEBODY ELSE

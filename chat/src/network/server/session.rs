@@ -385,7 +385,7 @@ impl<'a, 's> ClientSession<'a, 's>
                 {
                     match server::webhook::manage(action).await
                     {
-                        Some(message) => PacketCode::ServerWebhookReply { message },
+                        Some(reply) => PacketCode::ServerWebhookReply { reply },
                         None => PacketCode::InvalidFeature,
                     }
                 };

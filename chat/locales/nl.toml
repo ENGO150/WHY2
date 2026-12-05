@@ -131,6 +131,16 @@ quit = "Verbinding met de server verbroken."
 logged_out = "Uitgelogd."
 server_quit = "De server heeft de communicatie beëindigd."
 
+[event.webhook]
+created = "Webhook #{id} ({name}) is aangemaakt. Kopieer nu de privé-URL."
+removed = "Webhook #{id} ({name}) is verwijderd."
+list = "Lobbywebhooks:"
+empty = "Er zijn geen lobbywebhooks."
+not_found = "Webhook niet gevonden."
+invalid_name = "Gebruik 1 tot {max} ASCII-letters, cijfers, underscores of koppeltekens voor de webhooknaam."
+id_limit = "Er zijn geen webhook-ID’s meer beschikbaar."
+failed = "De webhookwijziging kon niet worden voltooid."
+
 [event.tofu_skip]
 title = "BEVEILIGINGSWAARSCHUWING: ONBEKENDE SERVERIDENTITEIT"
 body = "De identiteitssleutel van de server kan niet worden geverifieerd omdat ToFU-verificatie is uitgeschakeld. Als je de identiteitssleutel hieronder niet herkent, verbreek dan direct de verbinding!"

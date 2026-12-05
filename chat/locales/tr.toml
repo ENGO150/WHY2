@@ -131,6 +131,16 @@ quit = "Sunucuyla bağlantı kesildi."
 logged_out = "Çıkış yapıldı."
 server_quit = "Sunucu iletişimi sonlandırdı."
 
+[event.webhook]
+created = "Webhook #{id} ({name}) oluşturuldu. Özel URL’yi şimdi kopyalayın."
+removed = "Webhook #{id} ({name}) kaldırıldı."
+list = "Lobi webhook’ları:"
+empty = "Lobide webhook yok."
+not_found = "Webhook bulunamadı."
+invalid_name = "Webhook adı için 1–{max} ASCII harf, rakam, alt çizgi veya kısa çizgi kullanın."
+id_limit = "Kullanılabilir webhook ID’si kalmadı."
+failed = "Webhook değişikliği tamamlanamadı."
+
 [event.tofu_skip]
 title = "GÜVENLİK UYARISI: BİLİNMEYEN SUNUCU KİMLİĞİ"
 body = "ToFU doğrulaması kapalı olduğu için sunucunun kimlik anahtarı doğrulanamıyor. Aşağıdaki kimlik anahtarını tanımıyorsanız hemen bağlantıyı kesin!"

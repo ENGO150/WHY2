@@ -78,7 +78,7 @@ use crate::
     misc,
     network::
     {
-        codes::{ PacketCode, WebhookAction },
+        codes::{ PacketCode, WebhookAction, WebhookReply },
         file::server as file,
     },
 };
@@ -183,14 +183,14 @@ fn invalid_public_url() -> Error
     Error::new(ErrorKind::InvalidInput, "webhook_public_url must be an HTTP(S) origin")
 }
 
-fn management_error(error: impl Display) -> String
+fn management_error(error: impl Display) -> WebhookReply
 {
     log::error!("Webhook management failed: {error}");
-    "Could not complete the webhook change.".to_owned()
+    WebhookReply::Failed
 }
 
 /// Handles an owner request.
-pub(super) async fn manage(action: WebhookAction) -> Option<String>
+pub(super) async fn manage(action: WebhookAction) -> Option<WebhookReply>
 {
     task::spawn_blocking(move ||
     {
@@ -204,7 +204,7 @@ pub(super) async fn manage(action: WebhookAction) -> Option<String>
     }).await.unwrap_or_else(|error| Some(management_error(error)))
 }
 
-fn add(name: Option<String>) -> Option<String>
+fn add(name: Option<String>) -> Option<WebhookReply>
 {
     let (base_url, mut hooks) =
     {
@@ -217,14 +217,14 @@ fn add(name: Option<String>) -> Option<String>
     let name = name.unwrap_or_else(|| format!("hook-{:016x}", rand::random::<u64>()));
     if !webhooks::valid_name(&name)
     {
-        return Some("Use 1–32 ASCII letters, digits, underscores, or hyphens for the webhook name.".to_owned());
+        return Some(WebhookReply::InvalidName);
     }
 
     //ASSIGN THE ID
     let id = hooks.values().flatten().map(|hook| hook.id).max().unwrap_or(0) + 1;
     if id > i64::MAX as u64
     {
-        return Some("No more webhook IDs are available.".to_owned());
+        return Some(WebhookReply::IdLimit);
     }
 
     //GENERATE THE TOKEN
@@ -252,10 +252,10 @@ fn add(name: Option<String>) -> Option<String>
     registry.hooks = hooks;
     registry.deliveries.insert(id, Arc::default());
 
-    Some(format!("Webhook #{id} ({name}) created. Copy this private URL now.\n{url}"))
+    Some(WebhookReply::Created { id, name, url })
 }
 
-fn list() -> Option<String>
+fn list() -> Option<WebhookReply>
 {
     let registry = REGISTRY.blocking_lock();
     let registry = registry.as_ref()?;
@@ -266,18 +266,10 @@ fn list() -> Option<String>
         .collect();
     hooks.sort_unstable_by_key(|(id, _)| *id);
 
-    if hooks.is_empty() { return Some("No lobby webhooks.".to_owned()); }
-
-    let mut message = "Lobby webhooks:".to_owned();
-    for (id, name) in hooks
-    {
-        message.push_str(&format!("\n#{id}  {name}"));
-    }
-
-    Some(message)
+    Some(WebhookReply::List { hooks })
 }
 
-fn remove(id: u64) -> Option<String>
+fn remove(id: u64) -> Option<WebhookReply>
 {
     //WAIT FOR THE ACTIVE DELIVERY
     let delivery =
@@ -285,9 +277,9 @@ fn remove(id: u64) -> Option<String>
         let registry = REGISTRY.blocking_lock();
         registry.as_ref()?.deliveries.get(&id).cloned()
     };
-    let Some(delivery) = delivery else { return Some("Webhook not found.".to_owned()) };
+    let Some(delivery) = delivery else { return Some(WebhookReply::NotFound) };
     let mut state = delivery.blocking_lock();
-    if state.revoked { return Some("Webhook not found.".to_owned()); }
+    if state.revoked { return Some(WebhookReply::NotFound); }
 
     //FIND THE HOOK BY ID
     let mut hooks = REGISTRY.blocking_lock().as_ref()?.hooks.clone();
@@ -313,7 +305,7 @@ fn remove(id: u64) -> Option<String>
     registry.hooks = hooks;
     registry.deliveries.remove(&id);
 
-    Some(format!("Webhook #{id} ({name}) removed."))
+    Some(WebhookReply::Removed { id, name })
 }
 
 async fn listen(listener: TcpListener)

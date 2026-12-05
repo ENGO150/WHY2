@@ -131,6 +131,16 @@ quit = "Odpojeno od serveru."
 logged_out = "Odhlášeno."
 server_quit = "Server ukončil komunikaci."
 
+[event.webhook]
+created = "Webhook #{id} ({name}) byl vytvořen. Zkopírujte si soukromou URL."
+removed = "Webhook #{id} ({name}) byl odstraněn."
+list = "Webhooky lobby:"
+empty = "Lobby nemá žádné webhooky."
+not_found = "Webhook nebyl nalezen."
+invalid_name = "Název webhooku může obsahovat 1 až {max} písmen ASCII, číslic, podtržítek nebo pomlček."
+id_limit = "Nelze přidělit další ID webhooku."
+failed = "Změnu webhooku se nepodařilo provést."
+
 [event.tofu_skip]
 title = "BEZPEČNOSTNÍ VAROVÁNÍ: NEZNÁMÁ IDENTITA SERVERU"
 body = "Klíč identity serveru nemohl být ověřen kvůli vypnutému ToFU ověřování. Pokud nepoznáváte klíč identity níže, okamžitě se odpojte!"

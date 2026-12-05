@@ -131,6 +131,16 @@ quit = "Desconectado del servidor."
 logged_out = "Sesión cerrada."
 server_quit = "El servidor terminó la comunicación."
 
+[event.webhook]
+created = "Se creó el webhook #{id} ({name}). Copia ahora la URL privada."
+removed = "Se eliminó el webhook #{id} ({name})."
+list = "Webhooks del lobby:"
+empty = "No hay webhooks en el lobby."
+not_found = "No se encontró el webhook."
+invalid_name = "Usa entre 1 y {max} letras ASCII, dígitos, guiones bajos o guiones para el nombre del webhook."
+id_limit = "No quedan ID disponibles para webhooks."
+failed = "No se pudo completar el cambio del webhook."
+
 [event.tofu_skip]
 title = "AVISO DE SEGURIDAD: IDENTIDAD DEL SERVIDOR DESCONOCIDA"
 body = "La clave de identidad del servidor no se puede verificar porque la verificación ToFU está desactivada. Si no reconoces la clave de identidad de abajo, ¡desconéctate inmediatamente!"
