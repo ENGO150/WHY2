@@ -80,6 +80,7 @@ pub const AUDIO_BACKLOG_TARGET: usize     = MULTIPLEX_CHANNEL_BOUND * 2 + 1;    
 
 pub const FORCED_FRAME_INTERVAL: Duration  = Duration::from_secs(2);      //MAX GAP BETWEEN ENCODED FRAMES
 pub const KEYFRAME_INTERVAL: Duration      = Duration::from_secs(8);      //MAX GAP BETWEEN SCHEDULED KEYFRAMES
+pub const PORTAL_MAX_DIMENSION: u32        = 16384;                      //PORTAL FRAME LIMIT
 pub const RECORDER_POLL_INTERVAL: Duration = Duration::from_millis(100);  //HOW OFTEN THE RECORDER LOOP RECHECKS `running` WHILE IDLE
 pub const AUDIO_BACKEND_VAR: &str          = "WHY2_SHARE_AUDIO";          //PINS SHARE AUDIO CAPTURE ("pipewire" / "monitor")
 pub const BACKEND_OVERRIDE_VAR: &str       = "WHY2_CAPTURE_BACKEND";      //PINS A CAPTURE BACKEND ("recorder" / "legacy")

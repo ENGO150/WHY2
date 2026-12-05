@@ -31,11 +31,8 @@ use crate::network::voice::consts;
 /// Marker at the start of every clip.
 const MAGIC: &[u8; 8] = b"WHY2VOX\x01"; //FORMAT MARKER
 
-/// The clip's maximum frame storage, including nested vectors and encoded lengths.
-const CLIP_ALLOCATION_LIMIT: usize = 64 + consts::MESSAGE_MAX_FRAMES
-    * (consts::MESSAGE_MAX_PACKET + size_of::<Vec<u8>>() + size_of::<u64>());
-const CLIP_CONFIG: Configuration<true, CLIP_ALLOCATION_LIMIT> =
-    Configuration::default().with_preallocation_size_limit::<CLIP_ALLOCATION_LIMIT>();
+const CLIP_CONFIG: Configuration<true, { consts::MESSAGE_ALLOCATION_LIMIT }> =
+    Configuration::default().with_preallocation_size_limit::<{ consts::MESSAGE_ALLOCATION_LIMIT }>();
 
 //STRUCTS
 /// One recorded voice message.

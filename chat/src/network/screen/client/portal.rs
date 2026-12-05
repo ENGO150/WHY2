@@ -92,8 +92,6 @@ const SCREENCAST: &str = "org.freedesktop.portal.ScreenCast";
 const SOURCE_MONITOR: u32 = 1;
 /// Cursor mode that embeds the cursor in the picture.
 const CURSOR_EMBEDDED: u32 = 2;
-/// Largest frame dimension offered in the format.
-const MAX_DIMENSION: u32 = 16384;
 
 //STRUCTS
 /// A screen cast session and the thread reading its PipeWire stream. Dropping it stops both.
@@ -204,7 +202,7 @@ fn format_params(fps: u32) -> Result<Vec<u8>, String> //WHAT WE ACCEPT, CAPPED A
             Rectangle,
             Rectangle { width: 1920, height: 1080 },
             Rectangle { width: 1, height: 1 },
-            Rectangle { width: MAX_DIMENSION, height: MAX_DIMENSION }
+            Rectangle { width: consts::PORTAL_MAX_DIMENSION, height: consts::PORTAL_MAX_DIMENSION }
         ),
         pod::property!(
             FormatProperties::VideoFramerate,

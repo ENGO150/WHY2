@@ -1,0 +1,34 @@
+/*
+This is part of WHY2
+Copyright (C) 2022-2026 Václav Šmejkal
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+//! Webhook request and payload limits.
+
+use std::time::Duration;
+
+//LISTENER
+pub(super) const MAX_CONNECTIONS: usize        = 32;                        //CONCURRENT HTTP CONNECTIONS
+pub(super) const CONNECTION_TIMEOUT: Duration  = Duration::from_secs(15);   //HTTP CONNECTION DEADLINE
+
+//PAYLOAD
+pub(super) const MAX_JSON_BYTES: usize         = 64 * 1024;                 //JSON BODY LIMIT
+pub(super) const MAX_FILES: usize              = 10;                        //FILES PER REQUEST
+pub(super) const MAX_TEXT_MESSAGES: usize      = 16;                        //MESSAGES PER REQUEST
+
+//GITLAB
+pub(super) const MAX_GITLAB_COMMITS: usize     = 10;                        //COMMITS SHOWN PER PUSH
+pub(super) const MAX_GITLAB_LINK_BYTES: usize  = 2048;                      //LONGEST GITLAB LINK

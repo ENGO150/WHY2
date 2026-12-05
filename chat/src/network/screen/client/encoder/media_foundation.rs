@@ -41,7 +41,7 @@ use std::
     ptr,
     slice,
     thread,
-    time::{ Duration, Instant },
+    time::Instant,
 };
 
 use windows::
@@ -61,6 +61,7 @@ use windows::
 use crate::network::screen::client::encoder::
 {
     self,
+    consts,
     Backend,
     Budget,
     ParameterSets,
@@ -68,10 +69,6 @@ use crate::network::screen::client::encoder::
     Settings,
 };
 
-/// Longest wait for an event from an asynchronous transform.
-const EVENT_TIMEOUT: Duration = Duration::from_secs(1); //ASYNC MFT STALL LIMIT
-/// Event queue poll interval.
-const EVENT_POLL: Duration = Duration::from_millis(1);
 /// Media Foundation time units per second (100 ns).
 const TICKS_PER_SECOND: i64 = 10_000_000;              //100ns UNITS
 
@@ -233,10 +230,10 @@ impl MediaFoundationEncoder
     }
 
     /// Returns the next event of an asynchronous transform, polling up to
-    /// [`EVENT_TIMEOUT`].
+    /// [`consts::EVENT_TIMEOUT`].
     fn next_event(&self, events: &MediaFoundation::IMFMediaEventGenerator) -> Result<MediaFoundation::MF_EVENT_TYPE, String> //NEXT EVENT
     {
-        let deadline = Instant::now() + EVENT_TIMEOUT;
+        let deadline = Instant::now() + consts::EVENT_TIMEOUT;
 
         loop
         {
@@ -250,7 +247,8 @@ impl MediaFoundationEncoder
                     return Ok(MediaFoundation::MF_EVENT_TYPE(kind as i32));
                 },
 
-                Err(error) if error.code() == MediaFoundation::MF_E_NO_EVENTS_AVAILABLE && Instant::now() < deadline => thread::sleep(EVENT_POLL),
+                Err(error) if error.code() == MediaFoundation::MF_E_NO_EVENTS_AVAILABLE &&
+                    Instant::now() < deadline => thread::sleep(consts::EVENT_POLL),
                 Err(error) => return Err(error.to_string()),
             }
         }

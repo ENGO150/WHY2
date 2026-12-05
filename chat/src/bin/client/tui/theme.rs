@@ -497,12 +497,12 @@ impl Theme
 /// towards black on a light background; a fixed color when the terminal does not say.
 pub fn stripe(terminal: Option<(u8, u8, u8)>) -> Color
 {
-    let Some((r, g, b)) = palette().background.or(terminal) else { return STRIPE_FALLBACK };
+    let Some((r, g, b)) = palette().background.or(terminal) else { return consts::STRIPE_FALLBACK };
 
     //A LIGHT BACKGROUND GOES DARKER INSTEAD
     let light = luma(r, g, b) > 128;
     let target = if light { 0.0 } else { 255.0 };
-    let nudge = |c: u8| (c as f32 + (target - c as f32) * STRIPE_LIFT).round() as u8;
+    let nudge = |c: u8| (c as f32 + (target - c as f32) * consts::STRIPE_LIFT).round() as u8;
 
     Color::Rgb(nudge(r), nudge(g), nudge(b))
 }
@@ -722,10 +722,10 @@ fn visible(color: Color) -> Color //LIFT A COLOR THAT VANISHES INTO THE BACKGROU
         _ => return color,
     };
 
-    if luma(r, g, b).abs_diff(luma(cr, cg, cb)) >= MIN_CONTRAST { return color; }
+    if luma(r, g, b).abs_diff(luma(cr, cg, cb)) >= consts::MIN_CONTRAST { return color; }
 
     let Color::Rgb(tr, tg, tb) = palette().text else { return color };
-    let toward = |from: u8, to: u8| (from as f32 + (to as f32 - from as f32) * CONTRAST_LIFT).round() as u8;
+    let toward = |from: u8, to: u8| (from as f32 + (to as f32 - from as f32) * consts::CONTRAST_LIFT).round() as u8;
 
     Color::Rgb(toward(r, tr), toward(g, tg), toward(b, tb))
 }
@@ -845,18 +845,6 @@ const fn bg(hex: u32) -> Option<(u8, u8, u8)>
 
 /// The currently applied palette.
 static ACTIVE: RwLock<Palette> = RwLock::new(PALETTES[0]);
-
-//EVERY OTHER MESSAGE, A BACKGROUND ONLY
-/// Stripe background when the terminal does not report its own.
-const STRIPE_FALLBACK: Color = Color::Rgb(0x1B, 0x1F, 0x24);                   //FAINT SLATE, WHEN THE TERMINAL WILL NOT SAY
-/// How far the stripe moves off the background.
-const STRIPE_LIFT: f32 = 0.07;                                                  //HOW FAR OFF THE BACKGROUND
-
-//A USER COLOR TOO CLOSE TO THE BACKGROUND
-/// Luma distance below which a user color is lifted.
-const MIN_CONTRAST: u32 = 40;                                                   //LUMA DISTANCE BELOW WHICH IT IS LIFTED
-/// How far a lifted color moves towards the text.
-const CONTRAST_LIFT: f32 = 0.45;                                                //HOW FAR TOWARDS THE TEXT
 
 //THE BUILT-IN PALETTES, THE FIRST IS THE DEFAULT
 /// The built-in palettes; the first is the default.

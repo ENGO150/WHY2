@@ -23,6 +23,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 use std::time::Duration;
 
+use ratatui::style::Color;
+
 //MESSAGE PANE
 /// Most entries the message pane keeps, so rewrapping stays cheap.
 pub const HISTORY_LIMIT: usize        = 5000;                      //CAP THE MESSAGE PANE SO RE-WRAPPING EACH FRAME STAYS CHEAP
@@ -42,6 +44,16 @@ pub const MAX_URL: usize              = 2048;                      //LONGER THAN
 pub const PROGRESS_CELLS: usize       = 24;                        //WIDE A TRANSFER'S BAR IS DRAWN
 /// Narrowest a progress bar may be before it is dropped.
 pub const MIN_PROGRESS_CELLS: usize   = 8;                         //NARROWER THAN THIS AND THE BAR IS DROPPED
+
+//MESSAGE COLORS
+/// Stripe background when the terminal does not report one.
+pub const STRIPE_FALLBACK: Color       = Color::Rgb(0x1B, 0x1F, 0x24);      //DEFAULT STRIPE BACKGROUND
+/// How far the stripe moves off the background.
+pub const STRIPE_LIFT: f32             = 0.07;                              //STRIPE BRIGHTNESS SHIFT
+/// Minimum luma distance for a user color.
+pub const MIN_CONTRAST: u32            = 40;                                //MINIMUM LUMA DIFFERENCE
+/// How far a low-contrast color moves towards the text.
+pub const CONTRAST_LIFT: f32           = 0.45;                              //LOW-CONTRAST COLOR SHIFT
 
 //EVENT LOOP
 /// Interval of the redraw tick; also the floor on animation frame times.

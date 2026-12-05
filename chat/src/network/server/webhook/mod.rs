@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! Optional HTTP endpoints for posting integration messages to the lobby.
 
 //MODULES
+mod consts;
 mod payload;
 
 use std::
@@ -81,7 +82,7 @@ use toml_edit::{ de, ser };
 use crate::
 {
     config,
-    consts,
+    consts as chat_consts,
     crypto,
     misc,
     network::
@@ -90,10 +91,6 @@ use crate::
         file::server as file,
     },
 };
-
-//CONSTANTS
-const MAX_CONNECTIONS: usize = 32;
-const CONNECTION_TIMEOUT: Duration = Duration::from_secs(15);
 
 //STRUCTS
 #[derive(Deserialize, Serialize)]
@@ -370,7 +367,7 @@ fn remove(registry: &mut Registry, name: &str) -> String
 
 async fn listen(listener: TcpListener)
 {
-    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    let slots = Arc::new(Semaphore::new(consts::MAX_CONNECTIONS));
     loop
     {
         //RESERVE A CONNECTION SLOT
@@ -384,7 +381,7 @@ async fn listen(listener: TcpListener)
             Err(error) =>
             {
                 log::warn!("Webhook accept failed: {error}");
-                time::sleep(Duration::from_millis(consts::ACCEPT_RETRY_DELAY)).await;
+                time::sleep(Duration::from_millis(chat_consts::ACCEPT_RETRY_DELAY)).await;
                 continue;
             },
         };
@@ -436,7 +433,7 @@ async fn listen(listener: TcpListener)
             );
 
             //LIMIT CONNECTION TIME
-            match time::timeout(CONNECTION_TIMEOUT, connection).await
+            match time::timeout(consts::CONNECTION_TIMEOUT, connection).await
             {
                 Ok(Ok(())) => {},
                 Ok(Err(_)) => log::debug!("Webhook HTTP connection failed from {peer_addr}"),

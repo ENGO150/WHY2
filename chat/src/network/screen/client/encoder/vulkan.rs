@@ -57,6 +57,7 @@ use ash::
 use crate::network::screen::client::encoder::
 {
     self,
+    consts,
     Backend,
     Budget,
     Planes,
@@ -73,12 +74,8 @@ const DPB_SLOTS: u32 = 2;                     //CURRENT PICTURE AND REFERENCE
 const NO_REFERENCE: u8 = 0xff;
 /// Frame number wrap (`log2_max_frame_num_minus4 = 4`).
 const MAX_FRAME_NUM: u32 = 256;               //log2_max_frame_num_minus4 = 4
-/// Bitstream buffer headroom over one raw picture.
-const BITSTREAM_SLACK: u64 = 1 << 16;
 /// Query result meaning the encode completed.
 const STATUS_COMPLETE: i32 = 1;
-/// How long to wait for an encode, in nanoseconds.
-const FENCE_TIMEOUT: u64 = 1_000_000_000;     //ONE SECOND
 
 //LEVEL, MAX MBs PER FRAME, PER SECOND
 /// H.264 levels with their maximum macroblocks per frame and per second.
@@ -759,7 +756,7 @@ impl VulkanEncoder
             false,
         )?;
 
-        let size = (pixels * 3 / 2 + BITSTREAM_SLACK).next_multiple_of(candidate.size_alignment.max(1));
+        let size = (pixels * 3 / 2 + consts::BITSTREAM_SLACK).next_multiple_of(candidate.size_alignment.max(1));
 
         self.bitstream = self.create_mapped
         (
@@ -1296,7 +1293,7 @@ impl Backend for VulkanEncoder
 
             device.queue_submit(self.encode_queue, slice::from_ref(&submit), self.encoded).map_err(|error| error.to_string())?;
 
-            let waited = device.wait_for_fences(slice::from_ref(&self.encoded), true, FENCE_TIMEOUT);
+            let waited = device.wait_for_fences(slice::from_ref(&self.encoded), true, consts::FENCE_TIMEOUT);
 
             waited.map_err(|error| error.to_string())?;
 

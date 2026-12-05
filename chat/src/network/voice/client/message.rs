@@ -369,9 +369,7 @@ fn open_player
     let output_channels = config.channels as usize;
     let step = rate as f32 / config.sample_rate as f32;
 
-    const TARGET_RMS: f32 = 0.2;
-    const SILENCE_POWER: f32 = 0.001 * 0.001;
-    let mut mean_power = TARGET_RMS * TARGET_RMS;
+    let mut mean_power = consts::MESSAGE_TARGET_RMS * consts::MESSAGE_TARGET_RMS;
     let smoothing = 1. - (-1. / (0.3 * config.sample_rate as f32)).exp();
 
     // Load the preference before starting the callback.
@@ -395,7 +393,7 @@ fn open_player
 
         let output_gain = options::get_media_volume() as f32 / 100.;
         let normalise = options::media_normalisation();
-        if !normalise { mean_power = TARGET_RMS * TARGET_RMS; }
+        if !normalise { mean_power = consts::MESSAGE_TARGET_RMS * consts::MESSAGE_TARGET_RMS; }
 
         for frame in data.chunks_mut(output_channels)
         {
@@ -424,11 +422,11 @@ fn open_player
             {
                 // Keep the stereo balance and hold the estimate across silence or underruns.
                 let power = (left * left + right * right) * 0.5;
-                if power.is_finite() && power > SILENCE_POWER
+                if power.is_finite() && power > consts::MESSAGE_SILENCE_POWER
                 {
                     mean_power += smoothing * (power - mean_power);
                 }
-                gain *= (TARGET_RMS / mean_power.sqrt()).clamp(0.1, 4.);
+                gain *= (consts::MESSAGE_TARGET_RMS / mean_power.sqrt()).clamp(0.1, 4.);
             }
 
             let left = if left.is_finite() { (left * gain).tanh() } else { 0. };

@@ -46,18 +46,11 @@ use serde_json::Value;
 use crate::
 {
     config,
-    consts,
+    consts as chat_consts,
     misc,
 };
 
-use super::Rejection;
-
-//CONSTANTS
-const MAX_JSON_BYTES: usize = 64 * 1024;
-const MAX_FILES: usize = 10;
-const MAX_TEXT_MESSAGES: usize = 16;
-const MAX_GITLAB_COMMITS: usize = 10;
-const MAX_GITLAB_LINK_BYTES: usize = 2048;
+use super::{ consts, Rejection };
 
 //STRUCTS
 pub(super) struct Attachment
@@ -94,7 +87,7 @@ pub(super) async fn read(request: Request<Incoming>) -> Result<Payload, Rejectio
         multipart(request.into_body(), boundary).await?
     } else
     {
-        let body = Limited::new(request.into_body(), MAX_JSON_BYTES).collect().await.map_err(|error|
+        let body = Limited::new(request.into_body(), consts::MAX_JSON_BYTES).collect().await.map_err(|error|
         {
             if error.is::<LengthLimitError>()
             {
@@ -127,10 +120,10 @@ async fn multipart(body: Incoming, boundary: String) -> Result<(Value, Vec<Attac
 {
     //SET THE UPLOAD LIMITS
     let limits = config::upload_limits();
-    let file_limit = limits.file.min(limits.attachment).min(consts::MAX_INLINE_ATTACHMENT_SIZE as u64);
-    let form_limit = (consts::MAX_INLINE_ATTACHMENT_SIZE + MAX_JSON_BYTES) as u64;
+    let file_limit = limits.file.min(limits.attachment).min(chat_consts::MAX_INLINE_ATTACHMENT_SIZE as u64);
+    let form_limit = (chat_consts::MAX_INLINE_ATTACHMENT_SIZE + consts::MAX_JSON_BYTES) as u64;
     let constraints = Constraints::new().size_limit(SizeLimit::new()
-        .whole_stream(form_limit).per_field(file_limit).for_field("payload_json", MAX_JSON_BYTES as u64));
+        .whole_stream(form_limit).per_field(file_limit).for_field("payload_json", consts::MAX_JSON_BYTES as u64));
 
     //READ THE FORM
     let mut form = Multipart::with_constraints(body.into_data_stream(), boundary, constraints);
@@ -165,7 +158,7 @@ async fn multipart(body: Incoming, boundary: String) -> Result<(Value, Vec<Attac
             return Err((StatusCode::BAD_REQUEST, "Expected payload_json or a Discord webhook file part"));
         };
 
-        if attachments.len() >= MAX_FILES
+        if attachments.len() >= consts::MAX_FILES
         {
             return Err((StatusCode::PAYLOAD_TOO_LARGE, "Webhook has too many uploaded files"));
         }
@@ -181,7 +174,7 @@ async fn multipart(body: Incoming, boundary: String) -> Result<(Value, Vec<Attac
         }
 
         total_size += data.len();
-        if total_size > consts::MAX_INLINE_ATTACHMENT_SIZE
+        if total_size > chat_consts::MAX_INLINE_ATTACHMENT_SIZE
         {
             return Err((StatusCode::PAYLOAD_TOO_LARGE, "Webhook upload exceeds the size limit"));
         }
@@ -266,7 +259,7 @@ fn gitlab_push(payload: &Value) -> Option<String>
 
     //LIST THE COMMITS
     let mut shown = 0;
-    for commit in commits.iter().filter(|commit| commit.is_object()).take(MAX_GITLAB_COMMITS)
+    for commit in commits.iter().filter(|commit| commit.is_object()).take(consts::MAX_GITLAB_COMMITS)
     {
         let title = gitlab_line(&commit["title"], 120).or_else(||
             gitlab_line(&commit["message"], 120)).unwrap_or_else(|| "Untitled commit".to_owned());
@@ -314,7 +307,7 @@ fn gitlab_push(payload: &Value) -> Option<String>
             _ => project_url.to_owned(),
         };
 
-        if url.len() <= MAX_GITLAB_LINK_BYTES
+        if url.len() <= consts::MAX_GITLAB_LINK_BYTES
         {
             lines.push(url);
         }
@@ -405,7 +398,7 @@ fn messages(payload: &Value) -> Result<Vec<String>, Rejection>
     while !remaining.is_empty()
     {
         let end = remaining.floor_char_boundary(remaining.len().min(limit));
-        if end == 0 || messages.len() == MAX_TEXT_MESSAGES
+        if end == 0 || messages.len() == consts::MAX_TEXT_MESSAGES
         {
             return Err((StatusCode::PAYLOAD_TOO_LARGE, "Webhook content exceeds the server message length limit"));
         }

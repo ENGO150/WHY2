@@ -38,7 +38,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! and overshoot on content the bitrate cannot carry. GPU backends therefore skip frames through
 //! a one-second token bucket ([`Budget`]), never skipping a keyframe, so
 //! [`H264_BITRATE`](crate::network::screen::consts::H264_BITRATE) stays a ceiling. The bucket may
-//! owe up to `BUDGET_DEBT` seconds, so one large keyframe does not freeze the frames after it.
+//! owe up to `consts::BUDGET_DEBT` seconds, so one large keyframe does not freeze the frames after it.
 //! Every backend takes a new target mid-stream ([`Backend::set_bitrate`]).
 //!
 //! # The Software Encoder
@@ -49,6 +49,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! ceiling it opened with otherwise makes it skip frames in runs.
 
 //MODULES
+mod consts;
+
 #[cfg(target_os = "linux")]
 mod vulkan;
 
@@ -82,7 +84,7 @@ use openh264::
     },
 };
 
-use crate::network::screen::consts;
+use crate::network::screen::consts as screen_consts;
 
 //openh264 SetOption VALUES
 /// openh264 option: the target bitrate.
@@ -93,8 +95,6 @@ const ENCODER_OPTION_MAX_BITRATE: c_int = 6;
 const SPATIAL_LAYER_0: c_int = 0;
 /// openh264's "every spatial layer".
 const SPATIAL_LAYER_ALL: c_int = 4;
-/// How many seconds of bitrate a hardware encoder may owe before it skips frames.
-const BUDGET_DEBT: f64 = 2.0;
 
 //STRUCTS
 /// One tightly packed I420 picture.
@@ -134,7 +134,7 @@ impl Settings
     /// [`KEYFRAME_INTERVAL`](crate::network::screen::consts::KEYFRAME_INTERVAL).
     pub fn new(width: u32, height: u32, fps: u32, bitrate: u32) -> Self
     {
-        let seconds = consts::KEYFRAME_INTERVAL.as_secs_f64();
+        let seconds = screen_consts::KEYFRAME_INTERVAL.as_secs_f64();
         let keyframe_interval = (seconds * f64::from(fps)).round().max(1.0) as u32;
 
         Self { width, height, fps, bitrate, keyframe_interval }
@@ -145,7 +145,7 @@ impl Settings
 ///
 /// With balance $\beta$ bits at target $R$ bits per second, each frame refills
 /// $\beta \leftarrow \min(\beta + R\Delta t,\ R)$ and may be encoded while
-/// $\beta \ge -R\,D$ or it is a keyframe, where $D$ is `BUDGET_DEBT` seconds; an encoded frame
+/// $\beta \ge -R\,D$ or it is a keyframe, where $D$ is `consts::BUDGET_DEBT` seconds; an encoded frame
 /// of $n$ bytes then pays $\beta \leftarrow \beta - 8n$. The debt lets a keyframe's cost be repaid
 /// over the following frames instead of skipping all of them at once.
 pub struct Budget //SKIPS FRAMES OVER THE BITRATE
@@ -175,7 +175,7 @@ impl Budget
         self.balance = (self.balance + self.rate * (now - self.refilled).as_secs_f64()).min(self.rate);
         self.refilled = now;
 
-        keyframe || self.balance >= -self.rate * BUDGET_DEBT
+        keyframe || self.balance >= -self.rate * consts::BUDGET_DEBT
     }
 
     /// Pays for an encoded frame.
@@ -185,11 +185,11 @@ impl Budget
     }
 
     /// Changes the bitrate, keeping the balance within one second of credit and
-    /// `BUDGET_DEBT` seconds of debt.
+    /// `consts::BUDGET_DEBT` seconds of debt.
     pub fn set_rate(&mut self, bitrate: u32)
     {
         self.rate = f64::from(bitrate);
-        self.balance = self.balance.clamp(-self.rate * BUDGET_DEBT, self.rate);
+        self.balance = self.balance.clamp(-self.rate * consts::BUDGET_DEBT, self.rate);
     }
 }
 

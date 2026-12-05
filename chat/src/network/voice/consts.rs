@@ -122,6 +122,15 @@ pub const MESSAGE_MIN_FRAMES: usize = (300 / FRAME_MS) as usize;                
 /// Opus's ceiling on the size of one frame's packet.
 pub const MESSAGE_MAX_PACKET: usize = 1275;                                     //BIGGEST OPUS PACKET OF ONE FRAME
 
+/// Maximum decoded clip allocation.
+pub const MESSAGE_ALLOCATION_LIMIT: usize = 64 + MESSAGE_MAX_FRAMES
+    * (MESSAGE_MAX_PACKET + size_of::<Vec<u8>>() + size_of::<u64>());       //CLIP DECODE LIMIT
+
+/// Target RMS for voice message playback.
+pub const MESSAGE_TARGET_RMS: f32        = 0.2;                             //PLAYBACK RMS TARGET
+/// Power below which playback samples count as silence.
+pub const MESSAGE_SILENCE_POWER: f32     = 0.001 * 0.001;                   //PLAYBACK SILENCE THRESHOLD
+
 /// Capacity of the echo canceller's reference ring (2 s).
 pub const AEC_REFERENCE_CAPACITY: usize   = (SAMPLE_RATE * 2) as usize;         //REFERENCE RING
 /// Furthest the playback may lag the capture, in samples.
