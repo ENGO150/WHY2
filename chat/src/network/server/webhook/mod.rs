@@ -102,11 +102,19 @@ struct Hook
     last_post: Option<Instant>,
 }
 
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum StoredHooks
+{
+    List(Vec<Hook>),
+    Single(Hook),
+}
+
 struct Registry
 {
     base_url: String,
     path: PathBuf,
-    hooks: BTreeMap<String, Hook>,
+    hooks: BTreeMap<String, Vec<Hook>>,
 }
 
 //GLOBAL VARIABLES
@@ -148,7 +156,7 @@ pub async fn start() -> io::Result<()>
 
     //LOAD THE REGISTRY
     let path = PathBuf::from(misc::get_why2_dir()).join("server_webhooks.toml");
-    let hooks: BTreeMap<String, Hook> = match fs::read_to_string(&path)
+    let stored: BTreeMap<String, StoredHooks> = match fs::read_to_string(&path)
     {
         Ok(data) => de::from_str(&data)
             .map_err(|error| Error::new(ErrorKind::InvalidData, error))?,
@@ -158,17 +166,28 @@ pub async fn start() -> io::Result<()>
 
     //VALIDATE THE HOOKS
     let mut ids = BTreeSet::new();
-    if hooks.iter().any(|(name, hook)|
+    let mut hooks = BTreeMap::new();
+    for (name, entry) in stored
     {
-        !valid_name(name) ||
+        let entries = match entry
+        {
+            StoredHooks::List(entries) => entries,
+            StoredHooks::Single(hook) => vec![hook],
+        };
+
+        if !valid_name(&name) || entries.is_empty() || entries.iter().any(|hook|
+        {
             hook.id == 0 ||
-            hook.id > i64::MAX as u64 ||
-            !ids.insert(hook.id) ||
-            hook.token_hash.len() != 64 ||
-            !hook.token_hash.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
-    })
-    {
-        return Err(Error::new(ErrorKind::InvalidData, "invalid webhook registry"));
+                hook.id > i64::MAX as u64 ||
+                !ids.insert(hook.id) ||
+                hook.token_hash.len() != 64 ||
+                !hook.token_hash.bytes().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())
+        })
+        {
+            return Err(Error::new(ErrorKind::InvalidData, "invalid webhook registry"));
+        }
+
+        hooks.insert(name, entries);
     }
 
     //BIND THE LISTENER
@@ -263,19 +282,15 @@ pub(super) fn manage(action: WebhookAction) -> Option<String>
             let name = name.unwrap_or_else(|| format!("hook-{:016x}", rand::random::<u64>()));
             if !valid_name(&name)
             {
-                return Some(
+                return Some
+                (
                     "Use 1–32 ASCII letters, digits, underscores, or hyphens for the webhook name."
                         .to_owned(),
                 );
             }
 
-            if registry.hooks.contains_key(&name)
-            {
-                return Some(format!("Webhook {name} already exists."));
-            }
-
             //ASSIGN THE ID
-            let id = registry.hooks.values().map(|hook| hook.id).max().unwrap_or(0) + 1;
+            let id = registry.hooks.values().flatten().map(|hook| hook.id).max().unwrap_or(0) + 1;
             if id > i64::MAX as u64
             {
                 return Some("No more webhook IDs are available.".to_owned());
@@ -293,53 +308,41 @@ pub(super) fn manage(action: WebhookAction) -> Option<String>
             let url = format!("{}/webhooks/{name}/{token}", registry.base_url);
 
             //SAVE THE HOOK
-            registry.hooks.insert
-            (
-                name.clone(),
-                Hook
-                {
-                    id,
-                    token_hash: hash,
-                    last_post: None,
-                },
-            );
+            let hooks = registry.hooks.entry(name.clone()).or_default();
+            hooks.push(Hook
+            {
+                id,
+                token_hash: hash,
+                last_post: None,
+            });
+
             if let Err(error) = save(registry)
             {
-                registry.hooks.remove(&name);
+                let hooks = registry.hooks.get_mut(&name).unwrap();
+                hooks.pop();
+                if hooks.is_empty() { registry.hooks.remove(&name); }
+
                 return Some(management_error(error));
             }
 
             format!("Webhook #{id} ({name}) created. Copy this private URL now.\n{url}")
         },
 
-        WebhookAction::Remove { name } => remove(registry, &name),
-
-        WebhookAction::RemoveById { id } =>
-        {
-            //FIND THE NAME
-            let name = registry.hooks
-                .iter()
-                .find(|(_, hook)| hook.id == id)
-                .map(|(name, _)| name.clone());
-
-            match name
-            {
-                Some(name) => remove(registry, &name),
-                None => "Webhook not found.".to_owned(),
-            }
-        },
+        WebhookAction::RemoveById { id } => remove(registry, id),
 
         WebhookAction::List if registry.hooks.is_empty() => "No lobby webhooks.".to_owned(),
         WebhookAction::List =>
         {
             //LIST HOOKS BY ID
-            let mut hooks: Vec<_> = registry.hooks.iter().collect();
-            hooks.sort_unstable_by_key(|(_, hook)| hook.id);
+            let mut hooks: Vec<_> = registry.hooks.iter()
+                .flat_map(|(name, hooks)| hooks.iter().map(move |hook| (hook.id, name)))
+                .collect();
+            hooks.sort_unstable_by_key(|(id, _)| *id);
 
             let mut message = "Lobby webhooks:".to_owned();
-            for (name, hook) in hooks
+            for (id, name) in hooks
             {
-                let _ = write!(message, "\n#{}  {name}", hook.id);
+                let _ = write!(message, "\n#{id}  {name}");
             }
 
             message
@@ -347,22 +350,31 @@ pub(super) fn manage(action: WebhookAction) -> Option<String>
     })
 }
 
-fn remove(registry: &mut Registry, name: &str) -> String
+fn remove(registry: &mut Registry, id: u64) -> String
 {
-    //REMOVE THE HOOK
-    let Some(hook) = registry.hooks.remove(name) else
+    //FIND THE HOOK BY ID
+    let Some((name, index)) = registry.hooks.iter().find_map(|(name, hooks)|
+    {
+        hooks.iter().position(|hook| hook.id == id).map(|index| (name.clone(), index))
+    })
+    else
     {
         return "Webhook not found.".to_owned();
     };
 
+    //REMOVE ONLY THE MATCHING HOOK
+    let hooks = registry.hooks.get_mut(&name).unwrap();
+    let hook = hooks.remove(index);
+    if hooks.is_empty() { registry.hooks.remove(&name); }
+
     //SAVE THE REGISTRY
     if let Err(error) = save(registry)
     {
-        registry.hooks.insert(name.to_owned(), hook);
+        registry.hooks.entry(name).or_default().insert(index, hook);
         return management_error(error);
     }
 
-    format!("Webhook #{} ({name}) removed.", hook.id)
+    format!("Webhook #{id} ({name}) removed.")
 }
 
 async fn listen(listener: TcpListener)
@@ -443,7 +455,7 @@ async fn listen(listener: TcpListener)
     }
 }
 
-fn credentials(request: &Request<Incoming>) -> Result<(String, String), StatusCode>
+fn credentials(request: &Request<Incoming>) -> Result<(String, u64, String), StatusCode>
 {
     //PARSE THE ROUTE
     let path = request.uri().path().strip_prefix("/webhooks/").ok_or(StatusCode::NOT_FOUND)?;
@@ -455,7 +467,7 @@ fn credentials(request: &Request<Incoming>) -> Result<(String, String), StatusCo
 
     //FIND THE HOOK
     let registry = REGISTRY.lock().unwrap();
-    let hook = registry
+    let hooks = registry
         .as_ref()
         .and_then(|registry| registry.hooks.get(name))
         .ok_or(StatusCode::NOT_FOUND)?;
@@ -477,37 +489,36 @@ fn credentials(request: &Request<Incoming>) -> Result<(String, String), StatusCo
 
     //VERIFY THE TOKEN
     let hash = token_hash(token);
-    if !bool::from(hash.as_bytes().ct_eq(hook.token_hash.as_bytes()))
-    {
-        return Err(StatusCode::FORBIDDEN);
-    }
+    let hook = hooks.iter().find(|hook| bool::from(hash.as_bytes().ct_eq(hook.token_hash.as_bytes())))
+        .ok_or(StatusCode::FORBIDDEN)?;
 
-    Ok((name.to_owned(), hash))
+    Ok((name.to_owned(), hook.id, hash))
 }
 
 async fn receive(request: Request<Incoming>) -> Result<(), Rejection>
 {
     //AUTHENTICATE THE REQUEST
-    let (name, hash) = credentials(&request).map_err(|status|
+    let (name, id, hash) = credentials(&request).map_err(|status|
         (status, status.canonical_reason().unwrap_or("Webhook request rejected")))?;
 
     //READ THE PAYLOAD
     let payload = payload::read(request).await?;
 
     //PUBLISH TO THE LOBBY
-    task::spawn_blocking(move || publish(&name, &hash, payload)).await.unwrap_or_else(|error|
+    task::spawn_blocking(move || publish(&name, id, &hash, payload)).await.unwrap_or_else(|error|
     {
         log::error!("Webhook publishing task failed: {error}");
         Err((StatusCode::INTERNAL_SERVER_ERROR, "Could not publish the webhook"))
     })
 }
 
-fn publish(name: &str, hash: &str, payload: payload::Payload) -> Result<(), Rejection>
+fn publish(name: &str, id: u64, hash: &str, payload: payload::Payload) -> Result<(), Rejection>
 {
     //FIND THE HOOK
     let delay = Duration::from_millis(config::read_config("min_message_delay"));
     let mut registry = REGISTRY.lock().unwrap();
     let Some(hook) = registry.as_mut().and_then(|registry| registry.hooks.get_mut(name))
+        .and_then(|hooks| hooks.iter_mut().find(|hook| hook.id == id))
     else
     {
         return Err((StatusCode::NOT_FOUND, "Not Found"));

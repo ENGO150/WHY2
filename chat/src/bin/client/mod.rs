@@ -252,14 +252,13 @@ async fn server_command(app: &mut App, write_stream: &Arc<MutexAsync<OwnedWriteH
                 (Some("add"), name, None) => WebhookAction::Add { name: name.map(str::to_owned) },
                 (Some("remove"), Some(target), None) =>
                 {
-                    if let Some(id) = target.strip_prefix('#')
+                    let Ok(id) = target.strip_prefix('#').unwrap_or(target).parse()
+                    else
                     {
-                        let Ok(id) = id.parse() else { return invalid_usage(app, None); };
-                        WebhookAction::RemoveById { id }
-                    } else
-                    {
-                        WebhookAction::Remove { name: target.to_owned() }
-                    }
+                        return invalid_usage(app, None);
+                    };
+
+                    WebhookAction::RemoveById { id }
                 },
                 (Some("list"), None, None) => WebhookAction::List,
                 _ => return invalid_usage(app, None),

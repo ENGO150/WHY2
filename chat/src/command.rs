@@ -425,7 +425,7 @@ pub const SERVER_SUBCOMMANDS: &[SubcommandInfo] =
             },
             CommandArg
             {
-                name: "arg.name",
+                name: "command.server.webhook.target",
                 description: "command.server.webhook.args.name",
                 required: false,
                 values: ArgValues::Free,

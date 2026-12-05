@@ -674,11 +674,11 @@ pub enum WebhookAction
 {
     /// Creates a webhook, generating a name if one was omitted.
     Add { name: Option<String> },
-    /// Revokes a webhook by name.
-    Remove { name: String },
     /// Lists webhook names.
+    #[wincode(tag = 2)]
     List,
-    /// Revokes a webhook by its stable list ID.
+    /// Revokes a webhook by ID.
+    #[wincode(tag = 3)]
     RemoveById { id: u64 },
 }
 
