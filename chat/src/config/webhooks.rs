@@ -21,14 +21,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 use std::
 {
     collections::{ BTreeMap, BTreeSet },
-    fs::{ self, OpenOptions },
-    path::PathBuf,
+    fs,
+    path::Path,
     io::
     {
         self,
         Error,
         ErrorKind,
-        Write,
     },
 };
 
@@ -38,7 +37,7 @@ use toml_edit::{ de, ser };
 use crate::consts;
 
 //STRUCTS
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct Hook
 {
     pub(crate) id: u64,
@@ -59,7 +58,7 @@ pub(crate) type Hooks = BTreeMap<String, Vec<Hook>>;
 //FUNCTIONS
 pub(crate) fn valid_name(name: &str) -> bool
 {
-    !name.is_empty() && name.len() <= 32 &&
+    !name.is_empty() && name.len() <= consts::MAX_WEBHOOK_NAME_BYTES &&
         name.bytes().all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
@@ -71,7 +70,7 @@ pub(crate) fn load() -> io::Result<Hooks>
     let stored: BTreeMap<String, StoredHooks> = match fs::read_to_string(&path)
     {
         Ok(data) => de::from_str(&data)
-            .map_err(|error| Error::new(ErrorKind::InvalidData, error))?,
+            .map_err(|_| Error::new(ErrorKind::InvalidData, "invalid webhook registry TOML"))?,
         Err(error) if error.kind() == ErrorKind::NotFound => BTreeMap::new(),
         Err(error) => return Err(error),
     };
@@ -108,24 +107,7 @@ pub(crate) fn load() -> io::Result<Hooks>
 /// Saves the webhook registry.
 pub(crate) fn save(hooks: &Hooks) -> io::Result<()>
 {
-    //WRITE THE TEMPORARY FILE
-    let path = PathBuf::from(super::config_path(consts::SERVER_WEBHOOKS_CONFIG));
-    let data = ser::to_string_pretty(hooks).map_err(Error::other)?;
-    let temporary = path.with_extension(format!("{:016x}.tmp", rand::random::<u64>()));
-    let mut file = OpenOptions::new().write(true).create_new(true).open(&temporary)?;
-    let result = (||
-    {
-        file.write_all(data.as_bytes())?;
-        file.sync_all()
-    })();
-    drop(file);
-
-    //REPLACE THE REGISTRY
-    let result = result.and_then(|()| fs::rename(&temporary, &path));
-    if result.is_err()
-    {
-        let _ = fs::remove_file(temporary);
-    }
-
-    result
+    let path = super::config_path(consts::SERVER_WEBHOOKS_CONFIG);
+    let data = ser::to_string_pretty(hooks).map_err(|_| Error::other("could not encode webhook registry"))?;
+    super::write_atomic(Path::new(&path), data.as_bytes())
 }

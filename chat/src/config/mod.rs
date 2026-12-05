@@ -70,6 +70,12 @@ use std::
     sync::{ LazyLock, Mutex }
 };
 
+#[cfg(feature = "server")]
+use std::io::Write;
+
+#[cfg(all(feature = "server", unix))]
+use std::os::unix::fs::OpenOptionsExt;
+
 use toml_edit::
 {
     DocumentMut,
@@ -173,6 +179,31 @@ fn with_cached_mut<F: FnOnce(&mut DocumentMut) -> R, R>(path: &str, f: F) -> R
 
     fs::write(path, cached.doc.to_string()).expect("Saving config failed"); //WRITE
     cached.stamp = stamp(path); //OUR OWN WRITE IS NOT A CHANGE
+    result
+}
+
+//REPLACE A PERSISTENT FILE
+#[cfg(feature = "server")]
+fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()>
+{
+    let temporary = path.with_extension(format!("{:016x}.tmp", rand::random::<u64>()));
+    let mut options = fs::OpenOptions::new();
+    options.write(true).create_new(true);
+
+    #[cfg(unix)]
+    options.mode(0o600);
+
+    let mut file = options.open(&temporary)?;
+
+    let result = file.write_all(data).and_then(|()| file.sync_all());
+    drop(file);
+
+    let result = result.and_then(|()| fs::rename(&temporary, path));
+    if result.is_err()
+    {
+        let _ = fs::remove_file(temporary);
+    }
+
     result
 }
 
