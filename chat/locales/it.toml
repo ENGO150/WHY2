@@ -618,6 +618,11 @@ description = "Rimuove il ban di un utente"
 args.id = "ID dell'indirizzo bannato"
 description = "Rimuove un ban IP"
 
+[command.server.webhook]
+description = "Crea, rimuove o elenca i webhook della lobby"
+args.action = "add, remove o list"
+args.name = "Nome facoltativo per add, #ID o nome per remove"
+
 [command.server.say]
 args.message = "Messaggio da trasmettere"
 description = "Trasmette un messaggio come server"

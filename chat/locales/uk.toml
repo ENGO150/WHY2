@@ -621,6 +621,11 @@ description = "Знімає бан з користувача"
 args.id = "ID забаненої адреси"
 description = "Знімає бан за IP"
 
+[command.server.webhook]
+description = "Створює, видаляє або показує список вебхуків лобі"
+args.action = "add, remove або list"
+args.name = "Необов’язкова назва для add, #ID або назва для remove"
+
 [command.server.say]
 args.message = "Повідомлення для розсилки"
 description = "Розсилає повідомлення від імені сервера"

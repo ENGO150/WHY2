@@ -616,6 +616,11 @@ description = "解除用户封禁"
 args.id = "被封禁地址的 ID"
 description = "解除 IP 封禁"
 
+[command.server.webhook]
+description = "创建、移除或列出大厅 Webhook"
+args.action = "add、remove 或 list"
+args.name = "add 可省略名称，remove 需指定 #ID 或名称"
+
 [command.server.say]
 args.message = "要广播的消息"
 description = "以服务器身份广播消息"

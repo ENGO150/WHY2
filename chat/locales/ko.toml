@@ -616,6 +616,11 @@ description = "사용자 차단을 해제합니다"
 args.id = "차단된 주소의 ID"
 description = "IP 차단을 해제합니다"
 
+[command.server.webhook]
+description = "로비 웹훅을 생성하거나 삭제하거나 목록을 표시합니다"
+args.action = "add, remove, list 중 하나"
+args.name = "add는 이름 생략 가능, remove는 #ID 또는 이름 지정"
+
 [command.server.say]
 args.message = "방송할 메시지"
 description = "서버 이름으로 메시지를 방송합니다"

@@ -618,6 +618,11 @@ description = "Hebt eine Benutzersperre auf"
 args.id = "ID der gesperrten Adresse"
 description = "Hebt eine IP-Sperre auf"
 
+[command.server.webhook]
+description = "Erstellt, entfernt oder listet Lobby-Webhooks auf"
+args.action = "add, remove oder list"
+args.name = "Optionaler Name für add, #ID oder Name für remove"
+
 [command.server.say]
 args.message = "Zu sendende Nachricht"
 description = "Sendet eine Nachricht als Server"

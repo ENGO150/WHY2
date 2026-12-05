@@ -616,6 +616,11 @@ description = "Bir kullanıcı yasağını kaldırır"
 args.id = "Yasaklı adresin ID'si"
 description = "Bir IP yasağını kaldırır"
 
+[command.server.webhook]
+description = "Lobi webhook’larını oluşturur, kaldırır veya listeler"
+args.action = "add, remove veya list"
+args.name = "add için isteğe bağlı ad, remove için #ID veya ad"
+
 [command.server.say]
 args.message = "Yayınlanacak mesaj"
 description = "Sunucu olarak mesaj yayınlar"

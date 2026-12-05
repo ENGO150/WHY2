@@ -621,6 +621,11 @@ description = "Zruší ban používateľa"
 args.id = "ID zabanovanej adresy"
 description = "Zruší IP ban"
 
+[command.server.webhook]
+description = "Vytvára, odstraňuje alebo vypisuje webhooky lobby"
+args.action = "add, remove alebo list"
+args.name = "Voliteľný názov pre add, #ID alebo názov pre remove"
+
 [command.server.say]
 args.message = "Správa na zverejnenie"
 description = "Zverejní správu ako server"

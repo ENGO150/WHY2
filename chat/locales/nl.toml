@@ -618,6 +618,11 @@ description = "Heft een gebruikersban op"
 args.id = "ID van het verbannen adres"
 description = "Heft een IP-ban op"
 
+[command.server.webhook]
+description = "Maakt lobbywebhooks aan, verwijdert ze of toont een lijst"
+args.action = "add, remove of list"
+args.name = "Optionele naam voor add, #ID of naam voor remove"
+
 [command.server.say]
 args.message = "Te verzenden bericht"
 description = "Verzendt een bericht als de server"
