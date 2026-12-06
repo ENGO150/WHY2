@@ -113,6 +113,8 @@ timeline = "Cronologia messaggi:"
 server_settings_saved = "Impostazioni del server salvate."
 server_icon_set = "Icona del server impostata."
 server_icon_removed = "Icona del server rimossa."
+account_renamed = "Il tuo nome utente ora è {username}."
+account_rename_refused = "Impossibile rinominare il tuo account. Verifica che il nome utente sia valido e disponibile, chiudi le altre sessioni e termina i trasferimenti in corso."
 password_changed = "Password cambiata."
 password_refused = "Password attuale errata, oppure quella nuova non soddisfa i requisiti."
 account_deleted = "Account eliminato."
@@ -474,6 +476,7 @@ one = "{count} riga copiata negli appunti"
 other = "{count} righe copiate negli appunti"
 
 [arg]
+username = "NOME UTENTE"
 persistent = "persistente"
 id = "ID"
 user = "UTENTE"
@@ -656,6 +659,10 @@ description = "Azioni sull'account"
 
 [command.account.delete]
 description = "Elimina il tuo account"
+
+[command.account.rename]
+args.username = "Nuovo nome utente"
+description = "Cambia il tuo nome utente"
 
 [command.account.passwd]
 description = "Cambia la tua password"

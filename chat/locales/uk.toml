@@ -113,6 +113,8 @@ timeline = "Історія повідомлень:"
 server_settings_saved = "Налаштування сервера збережено."
 server_icon_set = "Значок сервера встановлено."
 server_icon_removed = "Значок сервера видалено."
+account_renamed = "Ваше ім’я користувача змінено на {username}."
+account_rename_refused = "Не вдалося перейменувати обліковий запис. Перевірте, чи ім’я користувача припустиме й вільне, завершіть інші сеанси та дочекайтеся завершення поточних передавань."
 password_changed = "Пароль змінено."
 password_refused = "Неправильний поточний пароль, або новий не відповідає вимогам."
 account_deleted = "Обліковий запис видалено."
@@ -477,6 +479,7 @@ few = "Скопійовано {count} рядки у буфер обміну"
 many = "Скопійовано {count} рядків у буфер обміну"
 
 [arg]
+username = "ІМ’Я КОРИСТУВАЧА"
 persistent = "постійний"
 id = "ID"
 user = "КОРИСТУВАЧ"
@@ -659,6 +662,10 @@ description = "Дії з обліковим записом"
 
 [command.account.delete]
 description = "Видаляє ваш обліковий запис"
+
+[command.account.rename]
+args.username = "Нове ім’я користувача"
+description = "Змінює ваше ім’я користувача"
 
 [command.account.passwd]
 description = "Змінює ваш пароль"

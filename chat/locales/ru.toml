@@ -113,6 +113,8 @@ timeline = "История сообщений:"
 server_settings_saved = "Настройки сервера сохранены."
 server_icon_set = "Значок сервера установлен."
 server_icon_removed = "Значок сервера удалён."
+account_renamed = "Ваше имя пользователя изменено на {username}."
+account_rename_refused = "Не удалось переименовать учётную запись. Убедитесь, что имя пользователя допустимо и свободно, завершите другие сеансы и дождитесь окончания текущих передач."
 password_changed = "Пароль изменён."
 password_refused = "Неверный текущий пароль, или новый не соответствует требованиям."
 account_deleted = "Учётная запись удалена."
@@ -477,6 +479,7 @@ few = "Скопировано {count} строки в буфер обмена"
 many = "Скопировано {count} строк в буфер обмена"
 
 [arg]
+username = "ИМЯ ПОЛЬЗОВАТЕЛЯ"
 persistent = "постоянный"
 id = "ID"
 user = "ПОЛЬЗОВАТЕЛЬ"
@@ -659,6 +662,10 @@ description = "Действия с учётной записью"
 
 [command.account.delete]
 description = "Удаляет вашу учётную запись"
+
+[command.account.rename]
+args.username = "Новое имя пользователя"
+description = "Изменяет ваше имя пользователя"
 
 [command.account.passwd]
 description = "Меняет ваш пароль"

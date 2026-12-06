@@ -113,6 +113,8 @@ timeline = "メッセージ履歴："
 server_settings_saved = "サーバー設定を保存しました。"
 server_icon_set = "サーバーアイコンを設定しました。"
 server_icon_removed = "サーバーアイコンを削除しました。"
+account_renamed = "ユーザー名を {username} に変更しました。"
+account_rename_refused = "アカウント名を変更できませんでした。新しいユーザー名が有効で使用可能か確認し、ほかのセッションを終了して、進行中の転送を完了してください。"
 password_changed = "パスワードを変更しました。"
 password_refused = "現在のパスワードが違うか、新しいパスワードが要件を満たしていません。"
 account_deleted = "アカウントを削除しました。"
@@ -472,6 +474,7 @@ opening = "{url} を開いています"
 other = "{count} 行をクリップボードにコピーしました"
 
 [arg]
+username = "ユーザー名"
 persistent = "永続化"
 id = "ID"
 user = "ユーザー"
@@ -654,6 +657,10 @@ description = "アカウント操作"
 
 [command.account.delete]
 description = "アカウントを削除します"
+
+[command.account.rename]
+args.username = "新しいユーザー名"
+description = "ユーザー名を変更します"
 
 [command.account.passwd]
 description = "パスワードを変更します"

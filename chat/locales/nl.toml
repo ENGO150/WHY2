@@ -113,6 +113,8 @@ timeline = "Berichtgeschiedenis:"
 server_settings_saved = "Serverinstellingen opgeslagen."
 server_icon_set = "Serverpictogram ingesteld."
 server_icon_removed = "Serverpictogram verwijderd."
+account_renamed = "Je gebruikersnaam is nu {username}."
+account_rename_refused = "Je account kon niet worden hernoemd. Controleer of de gebruikersnaam geldig en beschikbaar is, sluit andere sessies en rond lopende overdrachten af."
 password_changed = "Wachtwoord gewijzigd."
 password_refused = "Verkeerd huidig wachtwoord, of het nieuwe voldoet niet aan de eisen."
 account_deleted = "Account verwijderd."
@@ -474,6 +476,7 @@ one = "{count} regel naar het klembord gekopieerd"
 other = "{count} regels naar het klembord gekopieerd"
 
 [arg]
+username = "GEBRUIKERSNAAM"
 persistent = "blijvend"
 id = "ID"
 user = "GEBRUIKER"
@@ -656,6 +659,10 @@ description = "Accountacties"
 
 [command.account.delete]
 description = "Verwijdert je account"
+
+[command.account.rename]
+args.username = "Nieuwe gebruikersnaam"
+description = "Wijzigt je gebruikersnaam"
 
 [command.account.passwd]
 description = "Wijzigt je wachtwoord"

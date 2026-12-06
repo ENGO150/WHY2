@@ -113,6 +113,8 @@ timeline = "Mesaj geçmişi:"
 server_settings_saved = "Sunucu ayarları kaydedildi."
 server_icon_set = "Sunucu simgesi ayarlandı."
 server_icon_removed = "Sunucu simgesi kaldırıldı."
+account_renamed = "Kullanıcı adınız artık {username}."
+account_rename_refused = "Hesabınız yeniden adlandırılamadı. Kullanıcı adının geçerli ve kullanılabilir olduğunu kontrol edin, diğer oturumları kapatın ve devam eden aktarımları tamamlayın."
 password_changed = "Parola değiştirildi."
 password_refused = "Mevcut parola yanlış ya da yeni parola gereksinimleri karşılamıyor."
 account_deleted = "Hesap silindi."
@@ -472,6 +474,7 @@ opening = "{url} açılıyor"
 other = "{count} satır panoya kopyalandı"
 
 [arg]
+username = "KULLANICI ADI"
 persistent = "kalıcı"
 id = "ID"
 user = "KULLANICI"
@@ -654,6 +657,10 @@ description = "Hesap işlemleri"
 
 [command.account.delete]
 description = "Hesabınızı siler"
+
+[command.account.rename]
+args.username = "Yeni kullanıcı adı"
+description = "Kullanıcı adınızı değiştirir"
 
 [command.account.passwd]
 description = "Parolanızı değiştirir"

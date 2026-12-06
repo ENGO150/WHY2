@@ -113,6 +113,8 @@ timeline = "Nachrichtenverlauf:"
 server_settings_saved = "Servereinstellungen gespeichert."
 server_icon_set = "Server-Symbol gesetzt."
 server_icon_removed = "Server-Symbol entfernt."
+account_renamed = "Dein Benutzername lautet jetzt {username}."
+account_rename_refused = "Dein Konto konnte nicht umbenannt werden. Prüfe, ob der Benutzername gültig und verfügbar ist, beende andere Sitzungen und schließe laufende Übertragungen ab."
 password_changed = "Passwort geändert."
 password_refused = "Falsches aktuelles Passwort, oder das neue erfüllt die Anforderungen nicht."
 account_deleted = "Konto gelöscht."
@@ -474,6 +476,7 @@ one = "{count} Zeile in die Zwischenablage kopiert"
 other = "{count} Zeilen in die Zwischenablage kopiert"
 
 [arg]
+username = "BENUTZERNAME"
 persistent = "dauerhaft"
 id = "ID"
 user = "BENUTZER"
@@ -656,6 +659,10 @@ description = "Kontoaktionen"
 
 [command.account.delete]
 description = "Löscht dein Konto"
+
+[command.account.rename]
+args.username = "Neuer Benutzername"
+description = "Ändert deinen Benutzernamen"
 
 [command.account.passwd]
 description = "Ändert dein Passwort"

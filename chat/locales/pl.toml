@@ -113,6 +113,8 @@ timeline = "Historia wiadomości:"
 server_settings_saved = "Ustawienia serwera zapisane."
 server_icon_set = "Ikona serwera ustawiona."
 server_icon_removed = "Ikona serwera usunięta."
+account_renamed = "Twoja nazwa użytkownika to teraz {username}."
+account_rename_refused = "Nie udało się zmienić nazwy konta. Upewnij się, że nazwa użytkownika jest poprawna i dostępna, zamknij pozostałe sesje i zakończ trwające transfery."
 password_changed = "Hasło zmienione."
 password_refused = "Błędne obecne hasło lub nowe nie spełnia wymagań."
 account_deleted = "Konto usunięte."
@@ -477,6 +479,7 @@ few = "Skopiowano {count} wiersze do schowka"
 many = "Skopiowano {count} wierszy do schowka"
 
 [arg]
+username = "NAZWA UŻYTKOWNIKA"
 persistent = "trwały"
 id = "ID"
 user = "UŻYTKOWNIK"
@@ -659,6 +662,10 @@ description = "Akcje konta"
 
 [command.account.delete]
 description = "Usuwa twoje konto"
+
+[command.account.rename]
+args.username = "Nowa nazwa użytkownika"
+description = "Zmienia twoją nazwę użytkownika"
 
 [command.account.passwd]
 description = "Zmienia twoje hasło"

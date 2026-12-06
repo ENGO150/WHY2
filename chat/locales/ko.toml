@@ -113,6 +113,8 @@ timeline = "메시지 기록:"
 server_settings_saved = "서버 설정을 저장했습니다."
 server_icon_set = "서버 아이콘을 설정했습니다."
 server_icon_removed = "서버 아이콘을 삭제했습니다."
+account_renamed = "사용자 이름이 {username}(으)로 변경되었습니다."
+account_rename_refused = "계정 이름을 변경할 수 없습니다. 사용자 이름이 유효하고 사용 가능한지 확인한 뒤, 다른 세션을 종료하고 진행 중인 전송을 완료하세요."
 password_changed = "비밀번호를 변경했습니다."
 password_refused = "현재 비밀번호가 틀렸거나 새 비밀번호가 요구 사항을 충족하지 않습니다."
 account_deleted = "계정을 삭제했습니다."
@@ -472,6 +474,7 @@ opening = "{url} 여는 중"
 other = "{count}줄을 클립보드에 복사했습니다"
 
 [arg]
+username = "사용자 이름"
 persistent = "영구저장"
 id = "ID"
 user = "사용자"
@@ -654,6 +657,10 @@ description = "계정 작업"
 
 [command.account.delete]
 description = "계정을 삭제합니다"
+
+[command.account.rename]
+args.username = "새 사용자 이름"
+description = "사용자 이름을 변경합니다"
 
 [command.account.passwd]
 description = "비밀번호를 변경합니다"

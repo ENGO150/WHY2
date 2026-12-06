@@ -113,6 +113,8 @@ timeline = "Histórico de mensagens:"
 server_settings_saved = "Configurações do servidor salvas."
 server_icon_set = "Ícone do servidor definido."
 server_icon_removed = "Ícone do servidor removido."
+account_renamed = "Seu nome de usuário agora é {username}."
+account_rename_refused = "Não foi possível renomear sua conta. Verifique se o nome de usuário é válido e está disponível, encerre as outras sessões e conclua as transferências em andamento."
 password_changed = "Senha alterada."
 password_refused = "Senha atual incorreta, ou a nova não atende aos requisitos."
 account_deleted = "Conta excluída."
@@ -474,6 +476,7 @@ one = "{count} linha copiada para a área de transferência"
 other = "{count} linhas copiadas para a área de transferência"
 
 [arg]
+username = "NOME DE USUÁRIO"
 persistent = "persistente"
 id = "ID"
 user = "USUÁRIO"
@@ -656,6 +659,10 @@ description = "Ações da conta"
 
 [command.account.delete]
 description = "Exclui sua conta"
+
+[command.account.rename]
+args.username = "Novo nome de usuário"
+description = "Altera seu nome de usuário"
 
 [command.account.passwd]
 description = "Altera sua senha"

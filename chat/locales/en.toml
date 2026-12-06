@@ -126,6 +126,8 @@ timeline = "Message history:"
 server_settings_saved = "Server settings saved."
 server_icon_set = "Server icon set."
 server_icon_removed = "Server icon removed."
+account_renamed = "Your username is now {username}."
+account_rename_refused = "Could not rename your account. Check that the username is valid and available, and close other sessions and active transfers."
 password_changed = "Password changed."
 password_refused = "Wrong current password, or the new one does not meet the requirements."
 account_deleted = "Account deleted."
@@ -487,6 +489,7 @@ one = "Copied {count} line to the clipboard"
 other = "Copied {count} lines to the clipboard"
 
 [arg]
+username = "USERNAME"
 persistent = "persistent"
 id = "ID"
 user = "USER"
@@ -669,6 +672,10 @@ description = "Account actions"
 
 [command.account.delete]
 description = "Deletes your account"
+
+[command.account.rename]
+args.username = "New username"
+description = "Changes your username"
 
 [command.account.passwd]
 description = "Changes your password"

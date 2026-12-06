@@ -113,6 +113,8 @@ timeline = "Historique des messages :"
 server_settings_saved = "Paramètres du serveur enregistrés."
 server_icon_set = "Icône du serveur définie."
 server_icon_removed = "Icône du serveur supprimée."
+account_renamed = "Votre nom d’utilisateur est désormais {username}."
+account_rename_refused = "Impossible de renommer votre compte. Vérifiez que le nom d’utilisateur est valide et disponible, fermez les autres sessions et terminez les transferts en cours."
 password_changed = "Mot de passe modifié."
 password_refused = "Mot de passe actuel incorrect, ou le nouveau ne respecte pas les exigences."
 account_deleted = "Compte supprimé."
@@ -474,6 +476,7 @@ one = "{count} ligne copiée dans le presse-papiers"
 other = "{count} lignes copiées dans le presse-papiers"
 
 [arg]
+username = "NOM D’UTILISATEUR"
 persistent = "persistant"
 id = "ID"
 user = "UTILISATEUR"
@@ -656,6 +659,10 @@ description = "Actions sur le compte"
 
 [command.account.delete]
 description = "Supprime votre compte"
+
+[command.account.rename]
+args.username = "Nouveau nom d’utilisateur"
+description = "Modifie votre nom d’utilisateur"
 
 [command.account.passwd]
 description = "Change votre mot de passe"

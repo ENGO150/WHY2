@@ -113,6 +113,8 @@ timeline = "Historie zpráv:"
 server_settings_saved = "Nastavení serveru uloženo."
 server_icon_set = "Ikona serveru nastavena."
 server_icon_removed = "Ikona serveru odstraněna."
+account_renamed = "Vaše uživatelské jméno je nyní {username}."
+account_rename_refused = "Účet se nepodařilo přejmenovat. Zkontrolujte, že je uživatelské jméno platné a volné, ukončete ostatní relace a dokončete probíhající přenosy."
 password_changed = "Heslo bylo změněno."
 password_refused = "Špatné současné heslo, anebo to nové nesplňuje požadavky."
 account_deleted = "Účet byl smazán."
@@ -477,6 +479,7 @@ few = "Zkopírovány {count} řádky do schránky"
 other = "Zkopírováno {count} řádků do schránky"
 
 [arg]
+username = "UŽIVATELSKÉ JMÉNO"
 persistent = "trvalý"
 id = "ID"
 user = "UŽIVATEL"
@@ -659,6 +662,10 @@ description = "Akce účtu"
 
 [command.account.delete]
 description = "Odstraní Váš účet"
+
+[command.account.rename]
+args.username = "Nové uživatelské jméno"
+description = "Změní vaše uživatelské jméno"
 
 [command.account.passwd]
 description = "Změní Vaše heslo"
