@@ -242,6 +242,50 @@ impl History
 }
 
 //FUNCTIONS
+/// Checks whether a username already owns any lobby history.
+pub(super) fn contains_username(username: &str) -> bool
+{
+    HISTORY.lock().unwrap().records.iter().any(|record|
+    {
+        (!record.webhook && record.username == username) ||
+            record.hearts.iter().any(|name| name == username)
+    })
+}
+
+/// Updates lobby authors and reactions after an account rename.
+pub(super) fn rename_account(old_username: &str, username: &str)
+{
+    let mut history = HISTORY.lock().unwrap();
+    let mut changed = false;
+
+    //UPDATE ACCOUNT AUTHORS AND REACTIONS
+    for record in &mut history.records
+    {
+        if !record.webhook && record.username == old_username
+        {
+            record.username = username.to_owned();
+            changed = true;
+        }
+
+        for name in &mut record.hearts
+        {
+            if name == old_username
+            {
+                *name = username.to_owned();
+                changed = true;
+            }
+        }
+    }
+
+    //REPLACE THE SEALED HISTORY BEFORE CLEARING THE RENAME
+    if changed
+    {
+        let sealed = seal_records(&history.records).expect("Encoding message history failed");
+
+        super::write_atomic(Path::new(&path()), &sealed).expect("Saving renamed lobby history failed");
+    }
+}
+
 //PRIVATE
 //SEAL THE HISTORY FILE
 fn seal_records(records: &[Record]) -> io::Result<Vec<u8>>

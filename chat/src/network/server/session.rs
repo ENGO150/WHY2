@@ -30,6 +30,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 use std::
 {
     path::Path,
+    mem,
     net::SocketAddr,
     collections::HashSet,
     time::{ Instant, Duration },
@@ -74,7 +75,13 @@ use crate::
         {
             self,
             handshake,
-            connection::{ ConnectionType, AvailableFile, DownloadSource },
+            connection::
+            {
+                AvailableFile,
+                Connection,
+                ConnectionType,
+                DownloadSource,
+            },
         },
         codes::
         {
@@ -341,7 +348,8 @@ impl<'a, 's> ClientSession<'a, 's>
             //BAN USER'S IP
             PacketCode::ServerBanIp { id } => self.server_ban_ip(id).await,
 
-            //PASSWORD CHANGE
+            //ACCOUNT ACTIONS
+            PacketCode::AccountRenameRequest { username } => self.account_rename(username).await,
             PacketCode::AccountPasswdRequest { old_password, new_password } =>
                 self.account_passwd(old_password, new_password).await,
 
@@ -663,11 +671,12 @@ impl<'a, 's> ClientSession<'a, 's>
                 ChatUpload::Voice => can_keep,
             };
 
-            let recipient = config::users::username(recipient)
+            let recipient_id = recipient;
+            let recipient = config::users::username(recipient_id)
                 .filter(|name| persistent || file::private_recipient_online(name, &self.username))
                 .ok_or(PacketCode::PrivateUploadUnavailable)?;
 
-            Some(PrivateDestination { recipient, persistent })
+            Some(PrivateDestination { recipient, recipient_id, persistent })
         } else { None };
 
         if private.is_none()
@@ -1088,15 +1097,35 @@ impl<'a, 's> ClientSession<'a, 's>
     //PRIVATE MESSAGE (OR REPLY)
     async fn private_message(&mut self, recipient_id: usize, text: String, reply: Option<u64>) -> PacketFlow
     {
+        //KEEP ACCOUNT NAMES STABLE THROUGH DELIVERY
+        let result =
+        {
+            let _presence = server::PRESENCE.lock().unwrap();
+            self.publish_private_message(recipient_id, &text, reply)
+        };
+
+        if let Err(code) = result { self.send(code).await; }
+
+        PacketFlow::Continue
+    }
+
+    fn publish_private_message
+    (
+        &self,
+        recipient_id: usize,
+        text: &str,
+        reply: Option<u64>,
+    ) -> Result<(), PacketCode>
+    {
         //SILENCE MUTED USERS
         if self.muted()
         {
-            self.send(PacketCode::Muted).await;
-            return PacketFlow::Continue;
+            return Err(PacketCode::Muted);
         }
 
         let persistent = config::read_config::<bool>("persistent_private_messages");
         let can_store_offline = persistent && config::read_config::<usize>("max_persistent_private_messages") > 0;
+
         let recipient = config::users::username(recipient_id).and_then(|username|
         {
             let live = server::private_live_allowed(&self.username, &username) && server::user_connected(&username);
@@ -1106,22 +1135,19 @@ impl<'a, 's> ClientSession<'a, 's>
         let Some((recipient_uname, live)) = recipient else
         {
             log::warn!("Private message refused (no such recipient): {}", self.peer_addr);
-            self.send(PacketCode::InvalidUsage).await;
-            return PacketFlow::Continue;
+            return Err(PacketCode::InvalidUsage);
         };
 
         let text = text.trim().to_owned();
         if text.is_empty()
         {
-            self.send(PacketCode::InvalidUsage).await;
-            return PacketFlow::Continue;
+            return Err(PacketCode::InvalidUsage);
         }
 
         let timestamp = config::messages::timestamp();
         let Some(delivery) = config::private_messages::store(&self.username, &recipient_uname, &text, timestamp, reply, persistent) else
         {
-            self.send(PacketCode::InvalidUsage).await;
-            return PacketFlow::Continue;
+            return Err(PacketCode::InvalidUsage);
         };
 
         log::info!("Private message ({} chars): {} -> account {recipient_id}", text.chars().count(), self.peer_addr);
@@ -1154,7 +1180,7 @@ impl<'a, 's> ClientSession<'a, 's>
         };
         server::send_to_account(&self.username, move || packet.clone());
 
-        PacketFlow::Continue
+        Ok(())
     }
 
     //MESSAGE HEART REACTION
@@ -1393,6 +1419,86 @@ impl<'a, 's> ClientSession<'a, 's>
         }
 
         PacketFlow::Continue
+    }
+
+    //ACCOUNT RENAME
+    async fn account_rename(&mut self, username: String) -> PacketFlow
+    {
+        //SERIALIZE THE RENAME WITH PRESENCE UPDATES
+        let renamed =
+        {
+            let mut presence = server::PRESENCE.lock().unwrap();
+            self.rename_account(&mut presence, &username)
+        };
+
+        self.send(PacketCode::AccountRenameResult { username: renamed.then_some(username) }).await;
+
+        PacketFlow::Continue
+    }
+
+    fn rename_account(&mut self, presence: &mut server::Presence, username: &str) -> bool
+    {
+        //CHECK NAME RULES AND REQUIRE ONE SESSION
+        let min_len = config::read_config("min_username_length");
+        let max_len = config::read_config("max_username_length");
+
+        if !server::valid_username(username, min_len, max_len) || config::bans::banned(username) ||
+            server::account_addresses(self.id).as_slice() != [self.peer_addr]
+        {
+            return false;
+        }
+
+        //KEEP ACTIVE TRANSFERS ON A STABLE NAME
+        let Some(mut conn) = server::CONNECTIONS.get_mut(&self.peer_addr) else { return false; };
+        let Connection::Authenticated
+        {
+            username: current,
+            screen_stream,
+            file_streams,
+            ..
+        } = conn.value_mut() else { return false; };
+
+        if *current != self.username || screen_stream.is_some() || !file_streams.lock().unwrap().is_empty() ||
+            server::PENDING_TOKENS.iter().any(|token| token.owner_addr == self.peer_addr)
+        {
+            return false;
+        }
+
+        //SAVE THE ACCOUNT AND HISTORY BEFORE UPDATING THE SESSION
+        if !config::private_messages::rename_account(current, username, self.id)
+        {
+            return false;
+        }
+
+        *current = username.to_owned();
+        drop(conn);
+
+        let old_username = mem::replace(&mut self.username, username.to_owned());
+
+        //MOVE THE ACCOUNT'S SHARED FILE LIST
+        if let Some((_, files)) = server::AVAILABLE_FILES.remove(&old_username)
+        {
+            server::AVAILABLE_FILES.insert(username.to_owned(), files);
+        }
+
+        //UPDATE BOTH SIDES OF TEMPORARY PRIVATE FILES
+        let private_files: Vec<_> = server::CONNECTIONS.iter()
+            .filter_map(|conn| conn.private_files().cloned()).collect();
+
+        for files in private_files
+        {
+            for file in files.lock().unwrap().iter_mut()
+            {
+                file.participants.rename(&old_username, username);
+            }
+        }
+
+        //REFRESH THE VOICE SLOT AND CLIENT ROSTERS
+        voice_server::rename_user(self.id, username);
+        presence.broadcast(server::user_list(&self.peer_addr));
+
+        log::info!("Account renamed: {}", self.peer_addr);
+        true
     }
 
     //PASSWORD CHANGE

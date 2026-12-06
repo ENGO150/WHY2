@@ -150,6 +150,14 @@ static KEYS: LazyLock<SharedKeys> = LazyLock::new(crypto::history_keys);        
 //IMPLEMENTATIONS
 impl Participants
 {
+    /// Updates the participant name while leaving both message IDs in place.
+    pub(crate) fn rename(&mut self, old_username: &str, username: &str)
+    {
+        //UPDATE BOTH SIDES, INCLUDING SELF MESSAGES
+        if self.sender == old_username { self.sender = username.to_owned(); }
+        if self.recipient == old_username { self.recipient = username.to_owned(); }
+    }
+
     /// Returns the id belonging to `username`, or `None` for anyone else.
     pub fn message_id(&self, username: &str) -> Option<u64> //ONLY EXPOSE THE ACCOUNT'S OWN ID
     {
@@ -244,14 +252,25 @@ impl History
     /// If encoding or writing fails.
     fn save(&self) //ENCRYPT-THEN-MAC THE WHOLE HISTORY
     {
-        let mut bytes = MAGIC.to_vec();
-        bytes.extend(wincode::config::serialize(self, consts::PACKET_CONFIG.disable_preallocation_size_limit()).expect("Encoding private message history failed"));
-        let sealed = crypto::encrypt_packet::<{ why2_consts::DEFAULT_GRID_WIDTH }, { why2_consts::DEFAULT_GRID_HEIGHT }>(&bytes, &KEYS);
+        let sealed = self.sealed();
 
         //REPLACE ONLY AFTER THE WHOLE NEW FILE HAS BEEN WRITTEN
         let pending = format!("{}.tmp", path());
         fs::write(&pending, sealed).expect("Saving private message history failed");
         fs::rename(pending, path()).expect("Replacing private message history failed");
+    }
+
+    //ENCODE AND SEAL THE FULL HISTORY
+    fn sealed(&self) -> Vec<u8>
+    {
+        let mut bytes = MAGIC.to_vec();
+        let config = consts::PACKET_CONFIG.disable_preallocation_size_limit();
+
+        let records = wincode::config::serialize(self, config).expect("Encoding private message history failed");
+        bytes.extend(records);
+
+        crypto::encrypt_packet::<{ why2_consts::DEFAULT_GRID_WIDTH }, { why2_consts::DEFAULT_GRID_HEIGHT }>
+            (&bytes, &KEYS)
     }
 }
 
@@ -327,6 +346,74 @@ pub fn mark_read(username: &str, peer: &str, through: u64) -> bool
     let advanced = history.mark_read(username, peer, through);
     if advanced { history.save(); }
     advanced
+}
+
+/// Renames an account and transfers its message history and read positions.
+pub(crate) fn rename_account(old_username: &str, username: &str, id: usize) -> bool
+{
+    let mut history = HISTORY.lock().unwrap();
+
+    //REJECT NAMES WITH EXISTING HISTORY
+    if history.users.contains_key(username) || super::messages::contains_username(username) ||
+        !super::users::rename(old_username, username, id)
+    {
+        return false;
+    }
+
+    finish_rename(&mut history, old_username, username);
+
+    true
+}
+
+/// Completes interrupted renames before the server starts accepting connections.
+pub fn recover_renames()
+{
+    for (old_username, username) in super::users::pending_renames()
+    {
+        finish_rename(&mut HISTORY.lock().unwrap(), &old_username, &username);
+    }
+}
+
+//COMPLETE THE PERSISTED RENAME
+fn finish_rename(history: &mut History, old_username: &str, username: &str)
+{
+    //THE OLD COUNTER EXISTS UNTIL PRIVATE HISTORY IS MOVED
+    if let Some(next) = history.users.remove(old_username)
+    {
+        history.users.insert(username.to_owned(), next);
+
+        //MOVE READ POSITIONS FOR BOTH SIDES
+        if let Some(read) = history.read_through.remove(old_username)
+        {
+            history.read_through.insert(username.to_owned(), read);
+        }
+
+        for peers in history.read_through.values_mut()
+        {
+            if let Some(through) = peers.remove(old_username)
+            {
+                peers.insert(username.to_owned(), through);
+            }
+        }
+
+        //UPDATE PARTICIPANTS AND REACTIONS
+        for record in &mut history.records
+        {
+            record.participants.rename(old_username, username);
+
+            for name in &mut record.hearts
+            {
+                if name == old_username { *name = username.to_owned(); }
+            }
+        }
+
+        super::write_atomic(Path::new(&path()), &history.sealed())
+            .expect("Saving renamed private history failed");
+    }
+
+    //CLEAR THE MARKER AFTER BOTH HISTORIES ARE SAVED
+    super::messages::rename_account(old_username, username);
+    super::users::finish_rename(username);
 }
 
 /// Returns the other participant, only when `username` may read the message.
@@ -431,6 +518,9 @@ fn store_message
 {
     let limit: usize = if persistent { super::read_config("max_persistent_private_messages") } else { 0 };
     let mut history = HISTORY.lock().unwrap();
+
+    //RECHECK BOTH ACCOUNTS UNDER THE HISTORY LOCK
+    if !super::users::contains(sender) || !super::users::contains(recipient) { return None; }
 
     let reply = match reply
     {

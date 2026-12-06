@@ -41,6 +41,12 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //! the password hash. Missing profile fields read as empty strings, and a missing online
 //! status reads as `true`.
 
+use std::
+{
+    io,
+    path::Path,
+};
+
 use toml_edit::
 {
     DocumentMut,
@@ -62,6 +68,8 @@ use crate::
     },
 };
 
+/// Tracks an account rename until both histories are saved.
+const RENAME_FROM_KEY: &str = "rename_from";  //PENDING HISTORY MIGRATION
 /// The key an account's id is stored under.
 const ID_KEY: &str = "id";                    //THE ACCOUNT'S STABLE NUMBER
 /// The color keys, username color first.
@@ -314,6 +322,78 @@ pub fn add(username: &str, hash: &str) -> Option<Role>
 
         Some(role)
     })
+}
+
+/// Moves an account to an unused username, preserving its full record.
+pub(super) fn rename(old_username: &str, username: &str, id: usize) -> bool
+{
+    let path = super::config_path(consts::SERVER_USERS_CONFIG);
+    let mut cache = super::CONFIG_CACHE.lock().unwrap();
+    let cached = super::load(&mut cache, &path);
+
+    //CHECK THE TARGET NAME AND ORIGINAL ACCOUNT ID
+    if cached.doc.get(username).is_some() ||
+        cached.doc.get(old_username).and_then(Item::as_table_like)
+            .and_then(|user| user.get(ID_KEY)).and_then(Item::as_integer)
+            .and_then(|value| usize::try_from(value).ok()) != Some(id)
+    {
+        return false;
+    }
+
+    //MOVE THE RECORD AND MARK HISTORY FOR MIGRATION
+    let mut document = cached.doc.clone();
+    let users = document.as_table_mut();
+    let mut user = users.remove(old_username).expect("Account record missing");
+    user.as_table_like_mut().expect("Invalid account record")
+        .insert(RENAME_FROM_KEY, Item::Value(old_username.into()));
+    users.insert(username, user);
+
+    if let Err(error) = save_users(&path, cached, document)
+    {
+        log::warn!("Failed to save account rename: {}", error.kind());
+        return false;
+    }
+
+    true
+}
+
+//PERSIST THE ACCOUNT TABLE BEFORE UPDATING THE CACHE
+fn save_users(path: &str, cached: &mut super::Cached, document: DocumentMut) -> io::Result<()>
+{
+    super::write_atomic(Path::new(path), document.to_string().as_bytes())?;
+
+    cached.doc = document;
+    cached.stamp = super::stamp(path);
+
+    Ok(())
+}
+
+/// Returns unfinished renames as pairs of old and new names.
+pub(super) fn pending_renames() -> Vec<(String, String)>
+{
+    super::with_cached(&super::config_path(consts::SERVER_USERS_CONFIG), |doc|
+    {
+        doc.iter().filter_map(|(username, user)|
+        {
+            let previous = user.as_table_like()?.get(RENAME_FROM_KEY)?.as_str()?;
+
+            Some((previous.to_owned(), username.to_owned()))
+        }).collect()
+    })
+}
+
+/// Clears the recovery marker after history migration.
+pub(super) fn finish_rename(username: &str)
+{
+    let path = super::config_path(consts::SERVER_USERS_CONFIG);
+    let mut cache = super::CONFIG_CACHE.lock().unwrap();
+    let cached = super::load(&mut cache, &path);
+
+    let mut document = cached.doc.clone();
+    document.get_mut(username).and_then(Item::as_table_like_mut)
+        .expect("Renamed account record missing").remove(RENAME_FROM_KEY);
+
+    save_users(&path, cached, document).expect("Completing account rename failed");
 }
 
 /// Deletes an account.

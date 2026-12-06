@@ -277,6 +277,12 @@ pub fn remove_connection(id: usize, owner_addr: SocketAddr, token: Option<&[u8; 
     Some(slot)
 }
 
+/// Updates the username in a voice slot.
+pub(crate) fn rename_user(id: usize, username: &str)
+{
+    if let Some(mut slot) = CONNECTIONS.get_mut(&id) { slot.username = username.to_owned(); }
+}
+
 /// Updates the owner's microphone mute state and returns the slot's channel.
 pub(crate) fn set_muted(id: usize, owner_addr: SocketAddr, muted: bool) -> Option<Option<String>>
 {

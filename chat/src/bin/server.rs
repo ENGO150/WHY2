@@ -151,6 +151,8 @@ async fn main()
     //CONFIGURATION
     misc::check_version().await; //CHECK WHY2 VERSION
     kex::generate_server_keys(); //GENERATE STATIC ECC KEYPAIR
+    //FINISH RENAMES BEFORE SWEEPING MEDIA
+    config::private_messages::recover_renames();
     config::private_messages::sweep_media();
     config::messages::sweep_attachments(); //DROP THE PICTURES NOTHING NAMES ANY MORE
 

@@ -171,6 +171,8 @@ pub struct UploadTarget
 pub struct PrivateDestination
 {
     pub recipient: String,
+    /// The account ID bound to the upload token.
+    pub recipient_id: usize,
     pub persistent: bool,
 }
 
@@ -828,31 +830,75 @@ async fn publish_private
     temporary: Option<AvailableFile>,
 )
 {
+    //KEEP THE DESTINATION STABLE DURING PUBLICATION
+    let result = server::with_presence(||
+    {
+        publish_private_locked
+        (
+            id,
+            peer_addr,
+            session,
+            sender,
+            target,
+            filename,
+            media,
+            pending,
+            data,
+            temporary,
+        )
+    });
+
+    //REPLY AFTER RELEASING THE PRESENCE LOCK
+    if let Err(code) = result { server::notify(&peer_addr, code).await; }
+}
+
+fn publish_private_locked
+(
+    id: usize,
+    peer_addr: SocketAddr,
+    session: Id,
+    sender: &str,
+    target: PrivateDestination,
+    filename: &str,
+    media: MessageMedia,
+    pending: &Path,
+    data: Option<Vec<u8>>,
+    temporary: Option<AvailableFile>,
+) -> Result<(), PacketCode>
+{
     let sender_connected = server::CONNECTIONS.get(&peer_addr).is_some_and(|conn|
         conn.task().id() == session && !*conn.muted());
-    if !sender_connected { return; }
+    if !sender_connected { return Ok(()); }
 
-    let recipient = &target.recipient;
+    //RECHECK THE DESTINATION BOUND TO THE TOKEN
+    let recipient_id = target.recipient_id;
+    let recipient = target.recipient;
+
+    if config::users::id(&recipient) != Some(recipient_id)
+    {
+        return Err(PacketCode::PrivateUploadUnavailable);
+    }
+
+    //CHECK THE CURRENT RETENTION AND PRESENCE RULES
     if target.persistent && !config::private_messages::media_persistence_enabled()
     {
-        server::notify(&peer_addr, PacketCode::InvalidFeature).await;
-        return;
+        return Err(PacketCode::InvalidFeature);
     }
-    if !target.persistent && !private_recipient_online(recipient, sender)
+    if !target.persistent && !private_recipient_online(&recipient, sender)
     {
-        server::notify(&peer_addr, PacketCode::PrivateUploadUnavailable).await;
-        return;
+        return Err(PacketCode::PrivateUploadUnavailable);
     }
 
+    //ASSIGN THE PARTICIPANTS' MESSAGE IDS
     let timestamp = config::messages::timestamp();
     let text = if matches!(media, MessageMedia::File(_)) { filename } else { "" };
-    let Some(delivery) = config::private_messages::store_media(sender, recipient, text, timestamp,
+    let Some(delivery) = config::private_messages::store_media(sender, &recipient, text, timestamp,
         media.clone(), pending, target.persistent) else
     {
-        server::notify(&peer_addr, PacketCode::InvalidUsage).await;
-        return;
+        return Err(PacketCode::InvalidUsage);
     };
 
+    //KEEP TEMPORARY FILES WITH THE SENDER'S SESSION
     let temporary_file = temporary.is_some();
     if let Some(file) = temporary
     {
@@ -868,14 +914,13 @@ async fn publish_private
 
         if !stored
         {
-            server::notify(&peer_addr, PacketCode::InvalidUsage).await;
-            return;
+            return Err(PacketCode::InvalidUsage);
         }
     }
 
+    //SEND EACH PARTICIPANT THEIR OWN MESSAGE ID
     let colors = config::users::colors(sender);
     let sender_id = config::users::id(sender).unwrap_or(id);
-    let recipient_id = config::users::id(recipient).unwrap_or_default();
     server::send_to_accounts(&delivery.participants, |account, message_id|
     {
         let sent = account == sender;
@@ -888,7 +933,7 @@ async fn publish_private
                 reply: None,
                 hearts: Vec::new(),
                 edited: false,
-                username: if sent { recipient.to_string() } else { sender.to_string() },
+                username: if sent { recipient.clone() } else { sender.to_string() },
                 id: if sent { recipient_id } else { sender_id },
                 sent,
                 text: text.to_string(),
@@ -901,6 +946,8 @@ async fn publish_private
             persistent: delivery.persistent,
         }
     });
+
+    Ok(())
 }
 
 /// Finds a live private file by the requesting account's local message id.

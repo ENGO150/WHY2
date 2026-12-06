@@ -282,6 +282,14 @@ fn account_addresses(id: usize) -> Vec<SocketAddr>
     CONNECTIONS.iter().filter(|conn| conn.id() == Some(&id)).map(|conn| *conn.key()).collect()
 }
 
+//KEEP ACCOUNT NAMES STABLE DURING PUBLICATION
+/// Runs a synchronous update under the presence lock.
+pub(crate) fn with_presence<R>(publish: impl FnOnce() -> R) -> R
+{
+    let _presence = PRESENCE.lock().unwrap();
+    publish()
+}
+
 /// Whether both accounts may exchange live PMs under the server's presence settings.
 pub(crate) fn private_live_allowed(sender: &str, recipient: &str) -> bool
 {
@@ -1200,6 +1208,14 @@ async fn establish_session
     Some(keys)
 }
 
+//CHECK THE LENGTH, CHARACTERS AND RESERVED NAMES
+fn valid_username(username: &str, min_len: usize, max_len: usize) -> bool
+{
+    (min_len..=max_len).contains(&username.len()) &&
+        username.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') &&
+        username != options::get_server_username() && username != "everyone"
+}
+
 /// Asks for a username until one is accepted, and records it on the connection.
 ///
 /// # Returns
@@ -1240,9 +1256,7 @@ async fn ask_username
             network::receive(streams, Some(keys), None).await
         {
             //CHECK USERNAME VALIDITY
-            if uname.len() >= min_len && uname.len() <= max_len &&
-                uname.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') &&
-                uname != options::get_server_username() && uname != "everyone"
+            if valid_username(&uname, min_len, max_len)
             {
                 username = Some(uname);
                 device = dev;

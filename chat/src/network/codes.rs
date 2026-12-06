@@ -666,6 +666,12 @@ pub enum PacketCode //CONTROL CODES
     ServerWebhook { action: WebhookAction },
     /// Returns webhook management output only to the requesting session.
     ServerWebhookReply { reply: WebhookReply },
+
+    /// *Client → server.* Renames the authenticated account.
+    AccountRenameRequest { username: String },
+
+    /// *Server → client.* Returns the accepted username, if the rename succeeded.
+    AccountRenameResult { username: Option<String> },
 }
 
 /// Operations available to server owners for lobby webhooks.
@@ -771,6 +777,8 @@ impl PacketCode
             Self::ServerIconRequest { .. }     => "ServerIconRequest",
             Self::ServerIconSave { .. }        => "ServerIconSave",
             Self::ServerIcon { .. }            => "ServerIcon",
+            Self::AccountRenameRequest { .. }  => "AccountRenameRequest",
+            Self::AccountRenameResult { .. }   => "AccountRenameResult",
             Self::AccountPasswdRequest { .. }  => "AccountPasswdRequest",
             Self::AccountPasswd { .. }         => "AccountPasswd",
             Self::AccountDeleteRequest { .. }  => "AccountDeleteRequest",
