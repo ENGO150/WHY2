@@ -1,6 +1,14 @@
 WHY2 (Chat) Changelog
 =====================
 
+v2.6.3:
+- 7cc82c8b: add account rename translations
+- 9bbb8291: simplify server session imports
+- 31686e80: add the account rename command
+- ad347e9c: support authenticated account renames
+- 1ea478b6: restore lobby history migration
+- eab5d392: remove webhook migration code
+
 v2.6.2:
 - b559950e: separate webhooks from normal messages in history
 - b60b331d: upgrade chat dependencies & fix breaking changes
