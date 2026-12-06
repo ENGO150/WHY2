@@ -94,6 +94,26 @@ struct Record //ONE MESSAGE RECORD
     webhook: bool,            //POSTED BY A WEBHOOK
 }
 
+/// Lobby record from history format 7.
+#[derive(SchemaWrite, SchemaRead, Clone)]
+struct RecordV7
+{
+    /// Server-assigned message id.
+    id: u64,
+    /// Author's username.
+    username: String,
+    /// Message text, or the filename of an attachment.
+    text: String,
+    /// Hash of the stored attachment, if this is one.
+    attachment: Option<[u8; 32]>,
+    timestamp: Option<u64>,   //UNIX SECONDS
+    reply: Option<u64>,       //ID OF THE MESSAGE REPLIED TO
+    hearts: Vec<String>,      //USERNAMES THAT HEARTED IT
+    edited: bool,             //CHANGED SINCE SENT
+    voice: Option<VoiceNote>, //THE CLIP OF A VOICE MESSAGE
+    pinned: bool,             //PINNED BY A MODERATOR
+}
+
 /// The stored records and the next message id.
 struct History //THE RECORDS AND THE NEXT ID
 {
@@ -119,7 +139,8 @@ pub struct Page
 
 //CONSTS
 /// Marker at the start of the current file format.
-const MAGIC: &[u8; 8] = b"WHY2MSG\x08"; //FORMAT MARKER
+const MAGIC: &[u8; 8] = b"WHY2MSG\x08";    //FORMAT MARKER
+const MAGIC_V7: &[u8; 8] = b"WHY2MSG\x07"; //OLD WEBHOOK FORMAT
 
 //GLOBAL VARIABLES
 /// The in-memory history, loaded from disk on first touch.
@@ -134,6 +155,35 @@ impl Record
     fn stored(&self) -> Option<[u8; 32]> //THE FILE IN server_images/ IT NAMES
     {
         self.attachment.or(self.voice.as_ref().map(|voice| voice.hash))
+    }
+}
+
+impl From<RecordV7> for Record
+{
+    fn from(record: RecordV7) -> Self
+    {
+        //RECOVER LEGACY WEBHOOK AUTHORS
+        let mut username = record.username;
+        let webhook = if let Some(name) = username.strip_prefix(consts::WEBHOOK_AUTHOR_PREFIX)
+        {
+            username = name.to_owned();
+            true
+        } else { false };
+
+        Self
+        {
+            id: record.id,
+            username,
+            text: record.text,
+            attachment: record.attachment,
+            timestamp: record.timestamp,
+            reply: record.reply,
+            hearts: record.hearts,
+            edited: record.edited,
+            voice: record.voice,
+            pinned: record.pinned,
+            webhook,
+        }
     }
 }
 
@@ -230,18 +280,46 @@ fn load() -> Vec<Record> //READ THE HISTORY OFF DISK
         return Vec::new();
     };
 
-    //CHECK THE FORMAT MARKER
-    let Some(records) = plaintext.strip_prefix(MAGIC) else { return unreadable() };
+    //DECODE THE VERIFIED FORMAT
+    let Some((history, migrated)) = decode_history(&plaintext) else { return unreadable(); };
 
-    match wincode::config::deserialize::<Vec<Record>, _>(records, consts::PACKET_CONFIG)
+    if migrated
     {
-        Ok(history) =>
-        {
-            log::info!("Loaded {} stored messages", history.len());
-            history
-        },
+        //KEEP THE ORIGINAL FILE IF THE REPLACEMENT FAILS
+        let saved = seal_records(&history)
+            .and_then(|sealed| super::write_atomic(Path::new(&path()), &sealed));
 
-        Err(_) => unreadable(),
+        match saved
+        {
+            Ok(()) => log::info!("Migrated {} lobby messages from history format 7", history.len()),
+            Err(error) => log::warn!
+            (
+                "Loaded format 7 lobby history, but could not save the migration: {}",
+                error.kind(),
+            ),
+        }
+    }
+
+    log::info!("Loaded {} stored messages", history.len());
+
+    history
+}
+
+//DECODE VERIFIED HISTORY USING ITS ON-DISK FORMAT
+fn decode_history(plaintext: &[u8]) -> Option<(Vec<Record>, bool)>
+{
+    if let Some(records) = plaintext.strip_prefix(MAGIC)
+    {
+        wincode::config::deserialize(records, consts::PACKET_CONFIG)
+            .ok().map(|records| (records, false))
+    } else if let Some(records) = plaintext.strip_prefix(MAGIC_V7)
+    {
+        let records = wincode::config::deserialize::<Vec<RecordV7>, _>(records, consts::PACKET_CONFIG).ok()?;
+
+        Some((records.into_iter().map(Record::from).collect(), true))
+    } else
+    {
+        None
     }
 }
 
