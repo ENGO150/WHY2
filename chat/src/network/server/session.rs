@@ -74,6 +74,7 @@ use crate::
         server::
         {
             self,
+            Presence,
             handshake,
             connection::
             {
@@ -1436,7 +1437,7 @@ impl<'a, 's> ClientSession<'a, 's>
         PacketFlow::Continue
     }
 
-    fn rename_account(&mut self, presence: &mut server::Presence, username: &str) -> bool
+    fn rename_account(&mut self, presence: &mut Presence, username: &str) -> bool
     {
         //CHECK NAME RULES AND REQUIRE ONE SESSION
         let min_len = config::read_config("min_username_length");
