@@ -164,6 +164,13 @@ impl Reconnect
         if let Some((_, stored)) = self.credentials.as_mut() { *stored = Zeroizing::new(password.to_owned()); }
     }
 
+    //REPLAY THE ACCEPTED USERNAME
+    /// Updates the username used by automatic reconnect.
+    pub fn rename(&mut self, username: &str)
+    {
+        if let Some((stored, _)) = self.credentials.as_mut() { *stored = username.to_owned(); }
+    }
+
     //THE PAIR WORKED, SO IT IS WORTH REPLAYING
     /// Keeps the typed pair, now that the server accepted it, and refills the attempts.
     pub fn accepted(&mut self)

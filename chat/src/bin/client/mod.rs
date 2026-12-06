@@ -302,23 +302,45 @@ async fn server_command(app: &mut App, write_stream: &Arc<MutexAsync<OwnedWriteH
         },
 
         //ACCOUNT ACTIONS
-        Subcommand::Delete | Subcommand::Passwd => invalid_usage(app, Some("invalid.action")),
+        Subcommand::Delete | Subcommand::Rename | Subcommand::Passwd =>
+            invalid_usage(app, Some("invalid.action")),
     }
 }
 
 //ACCOUNT ACTIONS - /account <action>
-/// Runs `/account <action>` by opening the account box for it.
-fn account_command(app: &mut App, parameters: Option<String>)
+/// Runs an account action.
+async fn account_command
+(
+    app: &mut App,
+    parameters: Option<String>,
+    write_stream: &Arc<MutexAsync<OwnedWriteHalf>>,
+)
 {
     let Some(info) = command::COMMAND_LIST.iter().find(|info| info.command == Command::Account) else { return };
 
-    let Some(sub) = parameters.as_deref().and_then(|p| info.action(p)) else { return invalid_usage(app, Some("invalid.action")) };
+    //SPLIT THE ACTION FROM ITS ARGUMENT
+    let parameters = parameters.as_deref().unwrap_or_default().trim();
+    let (action, tail) = parameters.split_once(char::is_whitespace).unwrap_or((parameters, ""));
+    let Some(sub) = info.action(action) else { return invalid_usage(app, Some("invalid.action")) };
+    let tail = tail.trim();
 
-    app.account = Some(Account::new(match sub.subcommand
+    match sub.subcommand
     {
-        Subcommand::Delete => Kind::Delete,
-        _ => Kind::Passwd,
-    }));
+        //OPEN THE PASSWORD FORMS
+        Subcommand::Delete if tail.is_empty() => app.account = Some(Account::new(Kind::Delete)),
+        Subcommand::Passwd if tail.is_empty() => app.account = Some(Account::new(Kind::Passwd)),
+
+        //SEND THE NEW USERNAME
+        Subcommand::Rename if !tail.is_empty() && !tail.contains(char::is_whitespace) =>
+        {
+            network::send(&mut *write_stream.lock().await, PacketCode::AccountRenameRequest
+            {
+                username: tail.to_owned(),
+            }, options::get_keys().as_ref()).await;
+        },
+
+        _ => invalid_usage(app, None),
+    }
 }
 
 /// Lists who hearted a message in the pane, from the hearts the client already holds.
@@ -1001,7 +1023,7 @@ pub async fn submit(app: &mut App, write_stream: &Arc<MutexAsync<OwnedWriteHalf>
 
                         Command::Server => server_command(app, write_stream, tx, parameters).await,
 
-                        Command::Account => account_command(app, parameters),
+                        Command::Account => account_command(app, parameters, write_stream).await,
 
                         Command::Hearts => hearts(app, parameters),
 

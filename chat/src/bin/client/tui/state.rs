@@ -1989,6 +1989,51 @@ impl App
         self.dirty = true;
     }
 
+    /// Moves live account state to the new username.
+    pub fn rename_account(&mut self, old_username: &str, username: &str)
+    {
+        if old_username == username { return; }
+
+        //REFRESH TYPING AND VOICE LABELS
+        self.stopped_typing(old_username);
+
+        for (name, _) in self.voice_roster.values_mut()
+        {
+            if name == old_username { *name = username.to_owned(); }
+        }
+
+        self.rebuild_voice();
+
+        //MOVE PRIVATE UNREAD AND READ POSITIONS
+        for unread in [&mut self.unread_pms, &mut self.unread_live_pms]
+        {
+            if let Some(count) = unread.remove(old_username) { unread.insert(username.to_owned(), count); }
+        }
+
+        if let Some(through) = self.private_reads.remove(old_username)
+        {
+            self.private_reads.insert(username.to_owned(), through);
+        }
+
+        //MOVE PRIVATE SCROLLBACK AND DRAFTS
+        let old_pane = format!("\0{old_username}");
+        let new_pane = format!("\0{username}");
+
+        if self.channel == old_pane { self.channel = new_pane.clone(); }
+
+        if let Some(pane) = self.panes.remove(&old_pane)
+        {
+            self.panes.insert(new_pane.clone(), pane);
+        }
+
+        if let Some(input) = self.pane_inputs.remove(&old_pane)
+        {
+            self.pane_inputs.insert(new_pane, input);
+        }
+
+        self.dirty = true;
+    }
+
     //HIGHEST ROLE FIRST, THEN BY ID
     /// Sorts the roster: highest role first, then by id.
     pub fn sort_online(&mut self)

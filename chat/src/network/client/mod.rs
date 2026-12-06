@@ -497,6 +497,12 @@ pub enum ClientEvent
         /// Whether this acknowledges a save.
         saved: bool,
     },                                                           //server.toml AS THE SERVER HOLDS IT
+    /// The server's response to our rename request.
+    AccountRenameResult
+    {
+        /// The accepted username, if the rename succeeded.
+        username: Option<String>,
+    },                                                           //A RENAME REQUEST ANSWERED
     /// A password change was answered; `false` means the old password was wrong.
     Passwd
     {
@@ -1351,6 +1357,19 @@ pub async fn listen_server(streams: &mut Streams<'_>, tx: Sender<ClientEvent>) /
             PacketCode::ServerSettings { settings, save } =>
             {
                 tx.send(ClientEvent::ServerSettings { settings, saved: save }).await.unwrap();
+            },
+
+            //A RENAME REQUEST ANSWERED
+            PacketCode::AccountRenameResult { username: renamed } =>
+            {
+                //USE THE NEW NAME WHEN VOICE STARTS
+                #[cfg(feature = "client_voice")]
+                if let Some(name) = &renamed
+                {
+                    username = Some(name.clone());
+                }
+
+                tx.send(ClientEvent::AccountRenameResult { username: renamed }).await.unwrap();
             },
 
             //A PASSWORD CHANGE ANSWERED

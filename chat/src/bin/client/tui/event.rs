@@ -643,6 +643,26 @@ impl App
                 self.dirty = true;
             },
 
+            //THE SERVER ANSWERED THE RENAME REQUEST
+            ClientEvent::AccountRenameResult { username } =>
+            {
+                if let Some(username) = username
+                {
+                    //RECONNECT WITH THE ACCEPTED USERNAME
+                    self.reconnect.rename(&username);
+
+                    let old_username = self.username.clone();
+                    self.rename_account(&old_username, &username);
+                    self.username = username.clone();
+                    self.rebuild_voice();
+
+                    self.push_styled(t!("event.account_renamed", username = username), theme::ok());
+                } else
+                {
+                    self.push_styled(t!("event.account_rename_refused"), theme::error());
+                }
+            },
+
             //A PASSWORD CHANGE CAME BACK
             ClientEvent::Passwd { changed } =>
             {
@@ -807,6 +827,18 @@ impl App
 
             ClientEvent::List { users, offline: registered } =>
             {
+                //MATCH RENAMES BY ACCOUNT ID BEFORE REPLACING THE ROSTER
+                let renamed: Vec<_> = users.iter().filter_map(|user|
+                {
+                    let previous = &self.online.iter().find(|old| old.id == user.id)?.username;
+                    (previous != &user.username).then(|| (previous.clone(), user.username.clone()))
+                }).collect();
+
+                for (previous, username) in renamed
+                {
+                    self.rename_account(&previous, &username);
+                }
+
                 //ALWAYS REFRESH THE SIDEBAR; ECHO ONLY IF ASKED
                 self.online = users;
                 self.offline_listed = registered.is_some();

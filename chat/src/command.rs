@@ -195,6 +195,8 @@ pub enum Subcommand
     Icon,     //SERVER PICTURE
     /// Deletes one's own account.
     Delete,   //DELETE OWN ACCOUNT
+    /// Renames one's own account.
+    Rename,   //RENAME OWN ACCOUNT
     /// Changes one's own password.
     Passwd,   //CHANGE OWN PASSWORD
 }
@@ -497,6 +499,24 @@ pub const ACCOUNT_SUBCOMMANDS: &[SubcommandInfo] =
         minimal_role: Role::User,
         args: &[],
         description: "command.account.delete.description",
+    },
+
+    SubcommandInfo
+    {
+        subcommand: Subcommand::Rename,
+        triggers: &[ "RENAME" ],
+        minimal_role: Role::User,
+        args:
+        &[
+            CommandArg
+            {
+                name: "arg.username",
+                description: "command.account.rename.args.username",
+                required: true,
+                values: ArgValues::Free,
+            },
+        ],
+        description: "command.account.rename.description",
     },
 
     SubcommandInfo
