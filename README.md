@@ -65,6 +65,8 @@ The first account to register becomes the owner. Open TCP and UDP port `1204`.
 - [Chat README](https://git.satan.red/ENGO150/WHY2/-/blob/stable/chat/README.md)
 - [Downloads](https://why2.satan.red/download)
 - [Cipher documentation](https://docs.rs/why2)
+- [Cipher specification (English)](https://git.satan.red/ENGO150/WHY2/-/blob/stable/core/tex/crypto-specification_english.pdf)
+- [Cipher specification (Czech)](https://git.satan.red/ENGO150/WHY2/-/blob/stable/core/tex/crypto-specification_czech.pdf)
 - [Security policy](https://git.satan.red/ENGO150/WHY2/-/blob/stable/SECURITY)
 - [Contributing](https://git.satan.red/ENGO150/WHY2/-/blob/stable/CONTRIBUTING)
 

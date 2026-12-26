@@ -171,6 +171,8 @@ A successful POST returns HTTP 204. WHY2 also accepts GitLab push events, Discor
 - [Security policy](https://git.satan.red/ENGO150/WHY2/-/blob/stable/SECURITY)
 - [Contributing](https://git.satan.red/ENGO150/WHY2/-/blob/stable/CONTRIBUTING)
 - [Cipher documentation](https://docs.rs/why2)
+- [Cipher specification (English)](https://git.satan.red/ENGO150/WHY2/-/blob/stable/core/tex/crypto-specification_english.pdf)
+- [Cipher specification (Czech)](https://git.satan.red/ENGO150/WHY2/-/blob/stable/core/tex/crypto-specification_czech.pdf)
 
 ## License
 
