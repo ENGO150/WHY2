@@ -1,0 +1,1148 @@
+\documentclass[a4paper,11pt]{article}
+
+% ─── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[czech, provide=*]{babel}
+
+\usepackage{geometry}
+\geometry{a4paper, top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{tabularx}
+
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+
+\usepackage{algorithm2e}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, shapes.geometric, positioning, fit, backgrounds, decorations.pathreplacing, calc}
+
+\usepackage{graphicx}
+\usepackage{mdframed}
+
+\usepackage{tocloft}
+\usepackage{needspace}
+
+\newlistof{equations}{equ}{Seznam rovnic}
+\newcommand{\listequationsname}{Seznam rovnic}
+\setlength{\cftequationsindent}{1.5em}
+\setlength{\cftequationsnumwidth}{2.3em}
+
+\cftpagenumbersoff{section}
+\cftpagenumbersoff{subsection}
+\cftpagenumbersoff{subsubsection}
+\cftpagenumbersoff{figure}
+\cftpagenumbersoff{equations}
+
+% ─── Colours ───────────────────────────────────────────────────────────────────
+\definecolor{BlueDark}{HTML}{1F3864}
+\definecolor{BlueMid}{HTML}{2E75B6}
+\definecolor{BlueLight}{HTML}{D6E4F0}
+\definecolor{GreyLight}{HTML}{F2F2F2}
+\definecolor{CodeBg}{HTML}{1E2933}
+\definecolor{CodeFg}{HTML}{C8D6E5}
+\definecolor{WarnBg}{HTML}{FFF3CD}
+\definecolor{WarnBorder}{HTML}{F0A500}
+\definecolor{OkGreen}{HTML}{1A7A4A}
+\definecolor{AlertRed}{HTML}{C0392B}
+\definecolor{AlgoBg}{HTML}{F7F9FC}
+
+% ─── Hyperref setup ────────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=BlueMid,
+  urlcolor=BlueMid,
+  citecolor=BlueMid,
+  pdftitle={WHY2/REX -- Kryptografická specifikace},
+  pdfauthor={Specifikace sestavena z kódu v1.6.0}
+}
+
+% ─── Header / footer ───────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{BlueDark}{\textbf{WHY2 / REX}} \textcolor{BlueMid}{-- Kryptografická specifikace}}
+\fancyhead[R]{\small\textcolor{gray}{v1.6.0 \textbullet{} říjen 2026}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Section styling ───────────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries\color{BlueDark}}{\thesection}{1em}{}[\color{BlueMid}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{BlueMid}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\itshape\color{BlueDark}}{\thesubsubsection}{1em}{}
+
+% ─── Tcolorbox styles ──────────────────────────────────────────────────────────
+\tcbset{
+  warnbox/.style={
+    colback=WarnBg, colframe=WarnBorder, arc=3pt,
+    boxrule=1pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+    enhanced,
+    borderline west={3pt}{0pt}{WarnBorder}
+  },
+  infobox/.style={
+    colback=BlueLight, colframe=BlueMid, arc=3pt,
+    boxrule=0.6pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+    breakable, enhanced,
+    borderline west={3pt}{0pt}{BlueMid}
+  },
+  algobox/.style={
+    enhanced, breakable,
+    colback=AlgoBg,
+    colframe=BlueMid!60,
+    boxrule=0.7pt,
+    arc=4pt,
+    left=4pt, right=4pt, top=2pt, bottom=4pt,
+    attach boxed title to top left={yshift=-2.5mm, xshift=6mm},
+    boxed title style={
+      colback=BlueDark,
+      colframe=BlueDark,
+      boxrule=0pt,
+      arc=3pt,
+      left=6pt, right=6pt, top=2pt, bottom=2pt
+    },
+    fonttitle=\small\bfseries\ttfamily\color{white},
+  }
+}
+
+% ─── Algorithm2e setup ─────────────────────────────────────────────────────────
+% Komentáře jsou zarovnány doprava na konec řádku: \Comment*[r]{text}
+\SetAlgoLined
+\SetAlgoSkip{medskip}
+\DontPrintSemicolon
+\SetKwComment{Comment}{\textcolor{gray}{$\triangleright$ }}{}
+\SetCommentSty{emph}
+\SetKw{KwAnd}{and}
+\SetKw{KwOr}{or}
+\SetKw{KwNot}{not}
+\SetKwProg{Fn}{Function}{}{}
+
+% ─── Math helpers ──────────────────────────────────────────────────────────────
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Wd}{\mathbb{W}}                 % množina 64bitových slov
+\newcommand{\GF}{\mathbb{F}_{2^{64}}}
+\newcommand{\rot}[2]{\mathrm{ROL}_{#1}(#2)}
+\newcommand{\ror}[2]{\mathrm{ROR}_{#1}(#2)}
+\newcommand{\xor}{\oplus}
+\newcommand{\add}{\boxplus}
+\newcommand{\addT}{\boxplus_{32}}
+\newcommand{\concat}{\,\|\,}
+\newcommand{\Grid}{\mathbf{G}}
+\newcommand{\MK}{\mathbf{K}_{M}}
+\newcommand{\Key}[1]{\mathbf{K}^{(#1)}}
+\newcommand{\Nonce}{\mathbf{N}}
+\newcommand{\BE}{\mathrm{BE}}
+\newcommand{\floor}[1]{\left\lfloor#1\right\rfloor}
+\newcommand{\ceil}[1]{\left\lceil#1\right\rceil}
+\newcommand{\wt}{\mathrm{wt}}
+
+\renewcommand{\cfttoctitlefont}{\large\bfseries\color{BlueDark}}
+\renewcommand{\cftloftitlefont}{\large\bfseries\color{BlueDark}}
+\renewcommand{\cftequtitlefont}{\large\bfseries\color{BlueDark}}
+
+\renewcommand{\cftaftertoctitle}{%
+  \par\vspace{-0.5em}\noindent\textcolor{BlueMid}{\rule{\linewidth}{0.4pt}}\par\vspace{0.5em}}
+\renewcommand{\cftafterloftitle}{%
+  \par\vspace{-0.5em}\noindent\textcolor{BlueMid}{\rule{\linewidth}{0.4pt}}\par\vspace{0.5em}}
+\renewcommand{\cftafterequtitle}{%
+  \par\vspace{-0.5em}\noindent\textcolor{BlueMid}{\rule{\linewidth}{0.4pt}}\par\vspace{0.5em}}
+
+\newcommand{\namedequation}[1]{%
+  \addcontentsline{equ}{equations}{\protect\numberline{\theequation}#1}%
+}
+
+\theoremstyle{definition}
+\newtheorem{assumption}{Předpoklad}
+\theoremstyle{remark}
+\newtheorem{remark}{Poznámka}
+\theoremstyle{plain}
+\newtheorem{proposition}{Tvrzení}
+\renewcommand{\proofname}{Důkaz}
+
+% ─── Reserve space for headings ────────────────────────────────────────────────
+\AddToHook{cmd/section/before}{\needspace{12\baselineskip}}
+\AddToHook{cmd/subsection/before}{\needspace{10\baselineskip}}
+\AddToHook{cmd/subsubsection/before}{\needspace{6\baselineskip}}
+\AddToHook{env/assumption/before}{\needspace{5\baselineskip}}
+\AddToHook{env/remark/before}{\needspace{5\baselineskip}}
+\AddToHook{env/proposition/before}{\needspace{6\baselineskip}}
+
+% ──────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+% ─── Title page ────────────────────────────────────────────────────────────────
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+
+{\Huge\bfseries\color{BlueDark} WHY2 / REX}\\[0.5em]
+{\Large\itshape\color{BlueMid} Kryptografická specifikace šifry}\\[2em]
+
+\noindent\rule{\linewidth}{1pt}\vspace{1em}
+
+\begin{tabular}{rl}
+  \textbf{Verze implementace:} & 1.6.0 \\
+  \textbf{Datum:}              & Říjen 2026 \\
+  \textbf{Autor implementace:} & Václav Šmejkal \\
+  \textbf{Repozitář:}          & \url{https://git.satan.red/ENGO150/WHY2} \\
+  \textbf{Licence:}            & GNU GPL v3.0 \\
+  \textbf{Jazyk implementace:} & Rust (stabilní toolchain) \\
+\end{tabular}
+
+\vspace{1em}
+\noindent\rule{\linewidth}{1pt}\vspace{2em}
+
+\begin{tcolorbox}[warnbox]
+\textbf{\color{WarnBorder}Upozornění:} WHY2 je \emph{experimentální} symetrická šifra. Nebyla podrobena
+formálnímu kryptografickému auditu ani akademické analýze. Nesmí být nasazena v produkčních
+systémech vyžadujících certifikovanou bezpečnost.
+Tento dokument slouží výhradně k analytické a akademické diskuzi.
+\end{tcolorbox}
+
+\vspace{0.8em}
+\begin{tcolorbox}[infobox]
+\textbf{Původ dokumentu:} Tento dokument byl částečně napsán s pomocí AI; samotná šifra WHY2/REX nikoli.
+\end{tcolorbox}
+
+\vfill
+{\small Dokument sestaven z analýzy zdrojového kódu verze \texttt{1.6.0}.
+Specifikace popisuje šifrovací primitivum (části~\ref{sec:params}--\ref{sec:engine}),
+jeho použití v módu CTR (část~\ref{sec:ctr}) a volitelnou autentizaci (část~\ref{sec:auth});
+implementační detaily jsou odděleny do přílohy~\ref{app:impl}.}
+\end{titlepage}
+
+% ─── Table of contents ─────────────────────────────────────────────────────────
+\tocloftpagestyle{empty}
+\pagestyle{empty}
+\tableofcontents
+\listoffigures
+\listofequations
+\newpage
+\pagestyle{fancy}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Abstrakt}
+% ══════════════════════════════════════════════════════════════════════════════
+
+WHY2 (interně označována jako \textbf{REX} -- \textit{Rasterized Encryption eXtended}) je experimentální
+bloková šifra s konfigurovatelnou velikostí bloku. Blok má tvar matice o $H$ řádcích a $W$ sloupcích
+64bitových slov, nazvané \emph{Grid}. Šifra je realizována jako \textbf{SPN}
+(Substitution-Permutation Network -- síť substitucí a permutací) a je to \emph{permutace} množiny všech
+Gridů, parametrizovaná klíčem. Klíčovými odlišnostmi od standardizovaných šifer jsou:
+
+\begin{itemize}
+  \item \textbf{ARX místo S-boxu:} Nelinearita je dosahována operacemi Add-Rotate-XOR (inspirace TEA/XTEA),
+        čímž se eliminují útoky postranním kanálem skrze cache (cache-timing attacks).
+  \item \textbf{Konfigurovatelný blok:} Rozměry bloku $H \times W$ jsou parametrem.
+  \item \textbf{MDS difuze nad $\GF$:} Sloupcová difuze je násobení pevnou involutorní MDS maticí nad
+        konečným tělesem $\GF$, jejíž koeficienty jsou součty malých mocnin $x$ (násobení je
+        tedy jen posun a XOR).
+  \item \textbf{Posuny řádků závislé na klíči:} Permutace buněk v řádcích (ShiftRows) je
+        parametrizována rundovními klíči.
+\end{itemize}
+
+Šifra je v implementaci používána v módu CTR s volitelným schématem Encrypt-then-MAC. Oba jsou
+\emph{nadstavby} nad primitivem a jsou popsány odděleně (části~\ref{sec:ctr} a~\ref{sec:auth}).
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Terminologie a notace}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Notace}
+
+\begin{center}
+\begin{tabular}{@{}p{3.6cm}p{11.2cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Význam} \\
+\midrule
+$\Wd$ & Množina 64bitových slov $\{0,1\}^{64}$. Slovo $w = (w_{63}, \ldots, w_0)$ ztotožňujeme
+        s celým číslem $\sum_k w_k 2^k \in [0, 2^{64})$ a (v části~\ref{sec:field}) s prvkem tělesa
+        $\GF$. V implementaci je uloženo jako \texttt{i64} (dvojkový doplněk) a pro všechny operace
+        zde se reinterpretuje jako \texttt{u64}. \\
+$\xor$ & Bitový exkluzivní součet (XOR); v tělese $\GF$ sčítání \\
+$\add$, $\addT$ & Sčítání modulo $2^{64}$, resp.\ modulo $2^{32}$ \\
+$\ll$, $\gg$ & Logický posun doleva (bity vystupující nahoru se zahazují), resp.\ doprava \\
+$\rot{s}{x}$, $\ror{s}{x}$ & Cyklická rotace 64bitového slova $x$ doleva, resp.\ doprava o $s$ bitů \\
+$x \cdot y$ & Součin v tělese $\GF$ (část~\ref{sec:field}) \\
+$\lfloor x \rfloor$, $\lceil x \rceil$ & Dolní, resp.\ horní celá část \\
+$\concat$ & Konkatenace bajtových řetězců \\
+$\BE(\Grid)$ & Serializace Gridu: konkatenace buněk v řádkovém pořadí, každá jako 8bajtové
+               big-endian číslo \\
+$\Wd^{H \times W}$ & Množina Gridů o $H$ řádcích a $W$ sloupcích \\
+$g_{i,j}$ & Buňka Gridu $\Grid$ v řádku $i \in [1, H]$ a sloupci $j \in [1, W]$ \\
+$A = H \cdot W$ & Počet buněk Gridu \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{remark}[Indexování]
+Prvky matic a vektorů jsou indexovány od~1 a rozměry se uvádějí v pořadí \emph{řádky~$\times$~sloupce}
+($H \times W$), jak je v matematice obvyklé. Implementace indexuje od~0 (\texttt{[[i64; W]; H]}),
+čemuž odpovídá posun o~jedničku. Jedinou výjimkou jsou indexy $d$ v definici Hadamardovy matice
+(část~\ref{sec:mds}), kde se ve výrazu $d = (i-1) \oplus (k-1)$ pracuje s bitovými reprezentacemi
+čísel od~0.
+\end{remark}
+
+\subsection{Klíčová terminologie}
+
+\begin{description}[leftmargin=3.9cm, labelwidth=3.7cm]
+  \item[Grid $\Grid$] Základní datový typ -- prvek $\Wd^{H \times W}$, v paměti po řádcích (row-major).
+        Slouží jako stav šifry, klíč i čítačový blok.
+  \item[$H, W$] Počet řádků a sloupců Gridu. Compile-time konstanty (část~\ref{sec:params}).
+  \item[Klíč $K$] Vektor $K \in \Wd^{2A}$ (část~\ref{sec:keys}).
+  \item[Master Grid $\MK$] Grid vzniklý z klíče funkcí \texttt{from\_key}; vstup rozvrhu klíčů.
+  \item[Rundovní klíče] Grid\-y $\Key{0}, \ldots, \Key{R-1}$ odvozené z $\MK$.
+  \item[SubCell] Nelineární ARX transformace aplikovaná na každou buňku zvlášť.
+  \item[ShiftRows] Cyklická rotace každého řádku vlevo o počet buněk závislý na klíči.
+  \item[MixColumns] Násobení každého sloupce pevnou MDS maticí nad $\GF$.
+  \item[$E_K$] Šifrovací primitivum: permutace $\Wd^{H \times W} \to \Wd^{H \times W}$ (část~\ref{sec:engine}).
+\end{description}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Parametry šifry}
+\label{sec:params}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Volitelné parametry (compile-time)}
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Parametr} & \textbf{Výchozí} & \textbf{Omezení} & \textbf{Popis} \\
+\midrule
+$H$ & 8 & $H \in \{4, 8, 16\}$ & Počet řádků Gridu \\
+$W$ & 8 & $W \geq 2$ & Počet sloupců Gridu \\
+$A = H \cdot W$ & 64 & $\geq 8$ & Počet buněk Gridu \\
+Velikost bloku & 512 B & $8A$ bajtů & $A$ buněk po 8 bajtech \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Parametry $H$ a $W$ jsou Rust \emph{const generics} -- jsou součástí typové signatury a musí být
+konzistentní po celou dobu používání klíče (šifrování i dešifrování). Omezení $H \in \{4,8,16\}$
+je dáno implementací: MDS matice v části~\ref{sec:mds} jsou zkonstruovány právě pro tyto výšky.
+
+\begin{remark}[Volba $W$]
+Algoritmus $W$ shora neomezuje: MixColumns zpracovává sloupce nezávisle a posuny řádků leží v
+$[0, W)$ pro libovolné $W \geq 2$. Počet rund je pevný a na $W$ nezávisí. Mezisloupcovou difuzi
+přitom zajišťuje \emph{pouze} ShiftRows (permutace buněk uvnitř řádku) ve spojení s MixColumns.
+Implementace $W = 1$ odmítá (\texttt{Grid::new} vyžaduje $W \geq 2$): pro $W = 1$ je ShiftRows
+identitou a šifra nemá žádnou mezisloupcovou difuzi (blok je jediný sloupec), což nebylo
+analyzováno. Pro velká $W$ (např.\ $W > 16$) rovněž nebyla závislost bezpečnosti na $W$
+analyzována; viz otevřená otázka~\ref{oq:W} v části~\ref{sec:open}.
+\end{remark}
+
+\subsection{Fixní konstanty}
+
+Následující konstanty jsou součástí specifikace a \emph{nesmí} být měněny bez kryptografické analýzy:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Konstanta} & \textbf{Hodnota} & \textbf{Odvození / poznámka} \\
+\midrule
+$R$ (\texttt{ROUND\_KEYS}) & $17$ & Délka rozvrhu klíčů $\Key{0},\ldots,\Key{16}$ \\
+$R - 2$ & $15$ & Počet klíčovaných rund \\
+$S$ (\texttt{SUBCELL\_ROUNDS}) & $5$ & Počet iterací ARX smyčky v SubCell \\
+$\Delta_{32}$ & \texttt{0x9E3779B9} & $\lfloor 2^{32} / \varphi \rfloor$, zlatý řez $\varphi = \frac{1+\sqrt{5}}{2}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Rozvrh klíčů se spotřebovává jako \emph{vstupní bělení, rundy, výstupní bělení}:
+$\Key{0}$ je přičten před první rundou, $\Key{R-1}$ po poslední a každý z klíčů
+$\Key{1}, \ldots, \Key{R-2}$ řídí jednu rundu. Výstupní bělení je nezbytné: bez něj by permutace končila
+veřejnou, neklíčovanou a invertibilní vrstvou MixColumns, kterou by útočník mohl „odloupnout“
+bez jakékoli námahy, a útočil by tak na šifru o jednu rundu kratší.
+
+Hodnota $\Delta_{32} = \lfloor 2^{32}/\varphi \rfloor$ je konstanta šifer TEA a XTEA. Odvození ze
+zlatého řezu je příkladem techniky \emph{nothing-up-my-sleeve} (veřejně ověřitelná konstanta
+odvozená z matematické konstanty, u níž lze vyloučit záměrná zadní vrátka). V SubCell se přičítá
+v každé iteraci, takže se v každé iteraci liší hodnota \textit{sum} a nevznikají cykly.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Těleso $\GF$ a MDS matice}
+\label{sec:field}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Vrstva MixColumns je lineární nad tělesem charakteristiky~2, proto jsou slova v této části
+chápána jako prvky konečného tělesa. (Ostatní části šifry používají kromě XOR i sčítání modulo
+$2^{64}$, resp.\ $2^{32}$, tedy operace okruhu $\Z_{2^n}$, nikoli tělesa.)
+
+\subsection{Těleso $\GF$}
+
+Těleso $\GF = \F_2[x] / (p(x))$ je určeno ireducibilním polynomem
+\begin{equation}
+  p(x) \;=\; x^{64} + x^4 + x^3 + x + 1 .
+\end{equation}
+Slovo $w \in \Wd$ ztotožňujeme s polynomem $\sum_{k=0}^{63} w_k x^k$. Sčítání v $\GF$ je XOR.
+Násobení $x \cdot w$ (označme $\mathrm{xtime}$) je posun o jeden bit doleva a, vystoupí-li
+nejvyšší bit, XOR s $p(x) - x^{64} = x^4 + x^3 + x + 1$, tj.\ s konstantou \texttt{0x1B}:
+\begin{equation}
+  \mathrm{xtime}(w) \;=\; (w \ll 1) \;\xor\; \bigl(\mathtt{0x1B} \cdot (w \gg 63)\bigr) .
+\end{equation}
+\namedequation{Násobení prvkem $x$ v $\GF$}
+Násobení prvkem $x^e$ je $e$-násobné použití $\mathrm{xtime}$; součin libovolného prvku s
+prvkem $\sum_e c_e x^e$ ($c_e \in \{0,1\}$) je XOR příslušných $x^e \cdot w$.
+
+\subsection{MDS matice $M_H$}
+\label{sec:mds}
+
+Pro $H \in \{4, 8, 16\}$ je dána \emph{Hadamardova} matice $M_H = (\mu_{i,k})_{i,k \in [1,H]}$ nad $\GF$,
+\begin{equation}
+  \mu_{i,k} \;=\; m_{(i-1) \oplus (k-1)} ,
+\end{equation}
+kde $m = (m_0, \ldots, m_{H-1})$ je její první řádek a $\oplus$ v indexu je bitový XOR čísel
+$i-1$, $k-1 \in [0, H)$. Řádky $m$ (koeficienty jsou zapsány jako celá čísla; číslo je zároveň
+polynomem podle předchozího odstavce):
+
+\begin{center}
+\begin{tabular}{@{}cl@{}}
+\toprule
+$H$ & První řádek $m = (m_0, \ldots, m_{H-1})$ \\
+\midrule
+4  & $(1,\ 2,\ 4,\ 6)$ \\
+8  & $(1,\ 2,\ 3,\ 8,\ 4,\ 10,\ 9,\ 14)$ \\
+16 & $(1,\ 2,\ 3,\ 8,\ 4,\ 32,\ 64,\ 16,\ 5,\ 128,\ 6,\ 18,\ 12,\ 65,\ 132,\ 37)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Každý koeficient je součtem mocnin $x$ s malým exponentem (méně než 4 pro $H \in \{4,8\}$,
+méně než 8 pro $H = 16$), takže součin s koeficientem je několik kroků $\mathrm{xtime}$ a XOR;
+obecné násobení v $\GF$ není potřeba.
+
+\begin{proposition}[Involutornost]\label{prop:invol}
+Pro každou z matic $M_H$ platí $M_H^2 = I$, tj.\ $M_H^{-1} = M_H$.
+\end{proposition}
+\begin{proof}
+Index $l \mapsto d = (i-1)\oplus(l-1)$ je bijekce $[1,H] \to [0,H)$, proto
+\[
+  (M_H^2)_{i,k} \;=\; \bigoplus_{l=1}^{H} \mu_{i,l}\,\mu_{l,k}
+  \;=\; \bigoplus_{d=0}^{H-1} m_d \cdot m_{d \oplus e}, \qquad e = (i-1)\oplus(k-1).
+\]
+Je-li $e \neq 0$, je $d \mapsto d \oplus e$ involuce bez pevného bodu, takže se členy
+$m_d m_{d\oplus e}$ a $m_{d\oplus e} m_d$ párují a v charakteristice~2 se vyruší; součet je $0$.
+Pro $e = 0$ (tj.\ $i = k$) je součet $\bigoplus_d m_d^2 = \bigl(\bigoplus_d m_d\bigr)^2$, neboť
+umocnění na druhou je v charakteristice~2 aditivní. Všechny tři řádky $m$ mají XOR prvků roven $1$
+(např.\ $1\oplus2\oplus4\oplus6 = 1$), takže $(M_H^2)_{i,i} = 1$.
+\end{proof}
+
+Tvrzení~\ref{prop:invol} zároveň dokazuje, že $M_H$ je regulární, a tedy transformace MixColumns
+(část~\ref{sec:mixcolumns}) je bijekce.
+
+\begin{remark}[MDS vlastnost a volba koeficientů]
+Matice $M_H$ je \emph{MDS}: všechny její čtvercové podmatice jsou regulární, a proto má
+\emph{branch number} $H+1$, tj.\ pro každý nenulový sloupec $\mathbf{x} \in \GF^H$ platí
+$\wt(\mathbf{x}) + \wt(M_H \mathbf{x}) \geq H + 1$, kde $\wt$ je počet nenulových prvků.
+Regularita všech $\binom{2H}{H} - 1$ podmatic ($69$, $12\,869$, resp.\ $601\,080\,389$ pro
+$H = 4, 8, 16$) byla ověřena vyčerpávajícím výčtem, nikoli odvozena obecnou konstrukcí.
+Koeficienty $m$ pro $H = 8$ jsou lexikograficky nejmenší vektor s malými prvky (pod 16),
+který generuje MDS matici s $\bigoplus_d m_d = 1$, mezi vektory minimální celkové Hammingovy
+váhy (13); matice pro $H = 4$ vznikla toutéž konstrukcí. Pro $H = 16$ je první polovina řádku nejmenší vektor generující MDS matici
+řádu~8 při minimální váze nad koeficienty pod~256, druhá polovina je nejmenší nalezené
+doplnění, které ponechá celou matici MDS a se součtem~1; globální minimalita se pro $H=16$ netvrdí
+(prostor řádu~16 nebyl vyčerpán). Koeficienty tedy nejsou vybírány ručně z většího souboru
+rovnocenných kandidátů.
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Klíč a rozvrh klíčů}
+\label{sec:keys}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Klíč}
+
+Klíč šifry je vektor
+\[
+  K = (v_1, \ldots, v_{2A}) \in \Wd^{2A}
+\]
+tvořený $2A$ 64bitovými slovy (pro výchozí $8 \times 8$ je to $1024$ bajtů). Implementace
+vyžaduje přesně $2A$ slov a jinou délku odmítá. Klíč musí být rovnoměrně náhodný. Způsob jeho generování \emph{není součástí specifikace šifry}: použije se
+libovolný kryptograficky bezpečný zdroj náhody, případně vlastní zpracování entropie
+(např.\ dle NIST SP~800-90A/B/C nebo BSI AIS~20/31). Referenční implementace generuje klíč
+způsobem popsaným v příloze~\ref{app:keygen}.
+
+\needspace{0.38\textheight}
+\subsection{Transformace klíče na Grid (\texttt{from\_key})}
+\label{sec:fromkey}
+
+Ze vstupního vektoru $2A$ slov vznikne Grid nelineární kombinací jeho dvou polovin. Rotace závisí
+na hodnotách samotných (křížově), takže ani rotační úhly nejsou pevné:
+
+\begin{tcolorbox}[algobox, title={from\_key$(v_1,\ldots,v_{2A})$}]
+\begin{algorithm}[H]
+\KwIn{$v \in \Wd^{2A}$}
+\KwOut{Grid $\Grid \in \Wd^{H \times W}$}
+\For{$l \leftarrow 1$ \KwTo $A$}{
+  $a \leftarrow v_l \add v_{l+A}$\;
+  $b \leftarrow v_l \xor v_{l+A}$\;
+  $\rho_a \leftarrow b \bmod 64$,\quad $\rho_b \leftarrow a \bmod 64$ \Comment*[r]{úhly z \emph{původních} $a$, $b$}
+  $i \leftarrow \ceil{l / W}$,\quad $j \leftarrow l - (i-1)\,W$ \Comment*[r]{řádek a sloupec buňky $l$}
+  $g_{i,j} \leftarrow \rot{\rho_a}{a} \xor \ror{\rho_b}{b} \xor (l - 1)$ \Comment*[r]{$l-1$ odděluje pozice}
+}
+\Return{$\Grid$}
+\end{algorithm}
+\end{tcolorbox}
+
+Formálně pro $l = (i-1)W + j$, $a_l = v_l \add v_{l+A}$ a $b_l = v_l \xor v_{l+A}$:
+\begin{equation}
+  g_{i,j} \;=\; \rot{\,b_l \bmod 64\,}{a_l} \;\xor\; \ror{\,a_l \bmod 64\,}{b_l} \;\xor\; (l - 1)
+\end{equation}
+\namedequation{Transformace klíče na Grid}
+
+\subsection{Odvození rundovních klíčů}
+\label{sec:roundkeys}
+
+Z master Gridu $\MK = \texttt{from\_key}(K)$ se deterministicky odvodí $R = 17$ rundovních klíčů:
+
+\begin{tcolorbox}[algobox, title={generate\_round\_keys$(\MK)$}]
+\begin{algorithm}[H]
+\KwIn{$\MK \in \Wd^{H \times W}$}
+\KwOut{$\Key{0}, \ldots, \Key{R-1} \in \Wd^{H \times W}$}
+$\textit{seed} \leftarrow \mathrm{SHA256}\bigl(\BE(\MK)\bigr)$ \Comment*[r]{32 bajtů}
+$\mathrm{rng} \leftarrow \mathrm{ChaCha20Rng}(\textit{seed})$\;
+\For{$t \leftarrow 0$ \KwTo $R-1$}{
+  $w^{(t)} \leftarrow$ dalších $2A$ slov z proudu $\mathrm{rng}$ \Comment*[r]{bez nové inicializace}
+  $\Key{t} \leftarrow \texttt{from\_key}(w^{(t)})$\;
+}
+\Return{$\Key{0}, \ldots, \Key{R-1}$}
+\end{algorithm}
+\end{tcolorbox}
+
+Celý řetězec odvození:
+\begin{equation}
+  K \xrightarrow{\texttt{from\_key}} \MK
+    \xrightarrow{\text{SHA-256}} \textit{seed}
+    \xrightarrow{\text{ChaCha20}} w^{(0)}, \ldots, w^{(R-1)}
+    \xrightarrow{\texttt{from\_key}} \Key{0}, \ldots, \Key{R-1}
+\end{equation}
+\namedequation{Řetězec odvození rundovních klíčů}
+
+\begin{remark}[Efektivní velikost klíče]
+Všechny rundovní klíče jsou deterministickou funkcí 256bitového $\textit{seed}$ a ten funkcí
+$\MK$. Zobrazení $K \mapsto \MK$ komprimuje $2A$ slov na $A$ slov a $\MK \mapsto \textit{seed}$ na
+256 bitů. Odolnost proti hledání klíče je proto shora omezena přibližně hodnotou $2^{256}$ bez
+ohledu na velikost $K$ (vzhledem k $A \geq 8$ je $64A \geq 512$, tedy omezující je právě $\textit{seed}$).
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Šifrovací primitivum $E_K$}
+\label{sec:engine}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Primitivum $E_K \colon \Wd^{H \times W} \to \Wd^{H \times W}$ zobrazuje libovolný vstupní Grid
+$X$ na výstupní Grid. Sestává z vstupního bělení, $R - 2 = 15$ klíčovaných rund a výstupního
+bělení. Na vstupu nezáleží, jak bude použit (část~\ref{sec:ctr} popisuje jeden z možných módů).
+Schéma jedné rundy $r = 1, \ldots, 15$:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.6cm,
+  box/.style={draw=BlueMid, fill=BlueLight, rounded corners=4pt,
+              minimum width=5.4cm, minimum height=0.8cm, font=\small\bfseries},
+  arrow/.style={-Stealth, thick, color=BlueDark},
+  label/.style={font=\small\itshape, color=BlueDark}
+]
+\node[box] (xor)    {$\mathbf{B} \leftarrow \mathbf{B} \xor \Key{r}$ \quad (Key Addition)};
+\node[box] (sub)    [below=of xor]    {\textsc{SubCell}$(\mathbf{B},\, r-1)$ \quad (ARX nelinearita)};
+\node[box] (shift)  [below=of sub]    {\textsc{ShiftRows}$(\mathbf{B},\, \sigma(\Key{r}))$ \quad (horiz.\ difuze)};
+\node[box] (mix)    [below=of shift]  {\textsc{MixColumns}$(\mathbf{B})$ \quad (vert.\ difuze)};
+
+\draw[arrow] (xor) -- (sub);
+\draw[arrow] (sub) -- (shift);
+\draw[arrow] (shift) -- (mix);
+
+\node[above=0.4cm of xor, font=\small] {$\mathbf{B}$ (vstup rundy)};
+\node[below=0.4cm of mix, font=\small] {$\mathbf{B}$ (výstup rundy)};
+\draw[arrow] ([yshift=0.4cm]xor.north) -- (xor.north);
+\draw[arrow] (mix.south) -- ([yshift=-0.4cm]mix.south);
+
+\node[right=0.6cm of xor.east, anchor=west, label] {rundovní klíč $\Key{r}$};
+\node[right=0.6cm of shift.east, anchor=west, label] {posuny z $\Key{r}$};
+\node[right=0.6cm of mix.east, anchor=west, label] {pevná matice $M_H$ (bez klíče)};
+\end{tikzpicture}
+\caption[Struktura jedné rundy WHY2]{Struktura jedné rundy WHY2 ($r = 1,\ldots,15$)}
+\label{fig:round}
+\end{figure}
+
+\subsection{Key Addition}
+\label{sec:keyadd}
+
+Bitový XOR Gridu s klíčem:
+\begin{equation}
+  b'_{i,j} \;=\; b_{i,j} \xor k_{i,j}
+  \qquad \text{pro } i \in [1,H],\; j \in [1,W]
+\end{equation}
+\namedequation{Key Addition -- XOR Gridu s rundovním klíčem}
+
+\subsection{SubCell -- nelineární ARX substituce}
+\label{sec:subcell}
+
+SubCell je nelineární transformace každé 64bitové buňky, inspirovaná šifrou XTEA. Buňka $x \in \Wd$
+je rozdělena na dvě 32bitové poloviny a zpracována Feistel-like ARX sítí. Parametr
+$\tau \in \N$ je rundovní „tweak“ (v $E_K$ je $\tau = r - 1$); do výpočtu vstupuje jen svými 32
+nejnižšími bity.
+
+\begin{tcolorbox}[algobox, title={SubCell$(\mathbf{B} \in \Wd^{H\times W},\; \tau \in \N)$}]
+\begin{algorithm}[H]
+\For{každou buňku $x = b_{i,j}$}{
+  $v_0 \leftarrow x \bmod 2^{32}$,\quad $v_1 \leftarrow \floor{x / 2^{32}}$ \Comment*[r]{dolních a horních 32 bitů}
+  $\textit{sum} \leftarrow 0$\;
+  $v_0 \leftarrow v_0 \xor \tau$ \Comment*[r]{tweak před smyčkou, na $v_0$}
+  \For{$j \leftarrow 1$ \KwTo $S$ \textup{(tj.\ 5 iterací)}}{
+    $\textit{sum} \leftarrow \textit{sum} \addT \Delta_{32}$\;
+    $v_0 \leftarrow v_0 \addT \Bigl(\bigl(((v_1 \ll 4) \xor (v_1 \gg 5)) \addT v_1\bigr) \xor \textit{sum}\Bigr)$\;
+    $v_1 \leftarrow v_1 \addT \Bigl(\bigl(((v_0 \ll 4) \xor (v_0 \gg 5)) \addT v_0\bigr) \xor \textit{sum}\Bigr)$\;
+  }
+  $v_1 \leftarrow v_1 \xor \tau$ \Comment*[r]{tweak po smyčce, na $v_1$}
+  $b_{i,j} \leftarrow v_1 \cdot 2^{32} + v_0$ \Comment*[r]{$v_0$, $v_1$ jsou 32bitové}
+}
+\end{algorithm}
+\end{tcolorbox}
+
+Formálně (pro iteraci $j = 1, \ldots, S$, s $\textit{sum}^{(0)} = 0$):
+\begin{align}
+  \mathit{sum}^{(j)} &\;=\; \mathit{sum}^{(j-1)} \addT \Delta_{32} \\
+  v_0^{(j)} &\;=\; v_0^{(j-1)} \addT \Bigl(\bigl(((v_1^{(j-1)} \ll 4) \xor (v_1^{(j-1)} \gg 5)) \addT v_1^{(j-1)}\bigr) \xor \mathit{sum}^{(j)}\Bigr) \\
+  v_1^{(j)} &\;=\; v_1^{(j-1)} \addT \Bigl(\bigl(((v_0^{(j)} \ll 4) \xor (v_0^{(j)} \gg 5)) \addT v_0^{(j)}\bigr) \xor \mathit{sum}^{(j)}\Bigr)
+\end{align}
+
+\begin{remark}
+Výraz vychází z XTEA: $\ll 4$ a $\gg 5$ jsou \emph{logické posuny} (nikoli rotace), v 32bitové
+aritmetice. Priorita operátorů se zachovává stejně jako v Rustu, kde $+$ váže silněji než $\oplus$,
+takže (v Rustu zapsaný) výraz \texttt{((v1 << 4) \^{} (v1 >> 5)) + v1 \^{} sum} je
+$\bigl(((v_1 \ll 4) \xor (v_1 \gg 5)) \add v_1\bigr) \xor \textit{sum}$, nikoli
+$((v_1 \ll 4) \xor (v_1 \gg 5)) \add (v_1 \xor \textit{sum})$.
+\end{remark}
+
+\begin{proposition}[SubCell je bijekce]\label{prop:subcell}
+Pro každou hodnotu $\tau$ je SubCell bijekce $\Wd \to \Wd$ na každé buňce, a tedy bijekce
+$\Wd^{H \times W} \to \Wd^{H \times W}$.
+\end{proposition}
+\begin{proof}
+Buňku ztotožníme s dvojicí $(v_0, v_1) \in \Z_{2^{32}}^2$. Zobrazení se skládá z kroků
+(i)~$v_0 \mapsto v_0 \xor \tau$, (ii)~$v_0 \mapsto v_0 \addT F(v_1)$, (iii)~$v_1 \mapsto v_1 \addT G(v_0)$ a
+(iv)~$v_1 \mapsto v_1 \xor \tau$, kde $F$, $G$ jsou funkce závislé jen na druhé (v daném kroku
+neměněné) polovině a na $\textit{sum}$. Každý krok je bijekce dvojice (inverze: XOR týmž
+$\tau$, resp.\ odečtení téhož členu, který lze přepočítat z nezměněné poloviny), proto je bijekcí i jejich
+složení. Buňky se zpracovávají nezávisle.
+\end{proof}
+
+\subsection{ShiftRows -- permutace řádků závislá na klíči}
+\label{sec:shiftrows}
+
+ShiftRows cyklicky rotuje každý řádek Gridu doleva o počet pozic odvozený z rundovního klíče.
+
+\subsubsection{Posuny z rundovního klíče}
+
+Pro klíč $\Key{} \in \Wd^{H \times W}$ a řádek $i \in [1, H]$ se \textit{XOR-fold} řádku
+\[
+  h_i \;=\; k_{i,1} \xor k_{i,2} \xor \cdots \xor k_{i,W}
+\]
+převede na posun škálováním do intervalu $[0, W)$ (horní polovina širokého součinu):
+\begin{equation}
+  \sigma_i(\Key{}) \;=\; \left\lfloor \frac{h_i \cdot W}{2^{64}} \right\rfloor ,
+  \qquad h_i \text{ interpretováno jako nezáporné celé číslo } < 2^{64}.
+\end{equation}
+\namedequation{Posun řádku odvozený z rundovního klíče}
+Platí $\sigma_i \in [0, W)$. Značíme $\sigma(\Key{}) = (\sigma_1, \ldots, \sigma_H)$.
+
+\subsubsection{Aplikace posunů}
+
+\begin{equation}
+  b'_{i,j} \;=\; b_{i,\; ((j - 1 + \sigma_i) \bmod W) + 1}
+  \qquad \text{pro } i \in [1,H],\; j \in [1,W]
+\end{equation}
+\namedequation{Aplikace posunů řádků Gridu}
+Jde o permutaci buněk uvnitř každého řádku. Inverzní rotace odpovídá posunu o $W - \sigma_i$.
+
+V $E_K$ se v rundě $r$ používají posuny z téhož klíče $\Key{r}$ (nikoli z $\Key{r-1}$).
+
+\subsection{MixColumns -- sloupcová difuze}
+\label{sec:mixcolumns}
+
+MixColumns násobí každý sloupec Gridu maticí $M_H$ z části~\ref{sec:mds} (nad $\GF$,
+sčítání je XOR). Matice \emph{nezávisí na klíči ani na rundě}. Výstupní prvek sloupce závisí na všech
+$H$ vstupních prvcích téhož sloupce.
+
+\begin{equation}
+  b'_{i,j} \;=\; \bigoplus_{k=1}^{H} \mu_{i,k} \cdot b_{k,j}
+  \qquad \text{pro } i \in [1,H],\; j \in [1,W]
+  \label{eq:mixcols}
+\end{equation}
+\namedequation{Násobení sloupce Gridu maticí $M_H$}
+
+Maticově: $(b'_{1,j}, \ldots, b'_{H,j})^{\top} = M_H \cdot (b_{1,j}, \ldots, b_{H,j})^{\top}$.
+Podle tvrzení~\ref{prop:invol} je MixColumns bijekce a zároveň \emph{involuce}: dvojí aplikace je
+identita.
+
+\subsection{Definice $E_K$}
+\label{sec:ekdef}
+
+\begin{tcolorbox}[algobox, title={$E_K(\mathbf{X})$ -- šifrovací primitivum WHY2}]
+\begin{algorithm}[H]
+\KwIn{Grid $\mathbf{X} \in \Wd^{H\times W}$}
+\KwIn{$\Key{0}, \ldots, \Key{16}$ -- rundovní klíče (část~\ref{sec:roundkeys})}
+\KwOut{Grid $E_K(\mathbf{X}) \in \Wd^{H\times W}$}
+$\mathbf{B} \leftarrow \mathbf{X} \xor \Key{0}$ \Comment*[r]{vstupní bělení}
+\For{$r \leftarrow 1$ \KwTo $R-2$ \textup{(tj.\ 15 rund)}}{
+  $\mathbf{B} \leftarrow \mathbf{B} \xor \Key{r}$ \Comment*[r]{Key Addition}
+  $\mathbf{B} \leftarrow \textsc{SubCell}(\mathbf{B},\; r-1)$ \Comment*[r]{ARX}
+  $\mathbf{B} \leftarrow \textsc{ShiftRows}(\mathbf{B},\; \sigma(\Key{r}))$ \Comment*[r]{posuny z $\Key{r}$}
+  $\mathbf{B} \leftarrow \textsc{MixColumns}(\mathbf{B})$ \Comment*[r]{fixní $M_H$}
+}
+\Return{$\mathbf{B} \xor \Key{R-1}$} \Comment*[r]{výstupní bělení}
+\end{algorithm}
+\end{tcolorbox}
+
+\begin{proposition}[$E_K$ je permutace]
+Pro libovolný klíč je $E_K$ bijekce $\Wd^{H\times W} \to \Wd^{H\times W}$.
+\end{proposition}
+\begin{proof}
+$E_K$ je složením XOR s pevným Gridem, SubCell (tvrzení~\ref{prop:subcell}), permutace buněk
+ShiftRows a MixColumns (regulární matice, tvrzení~\ref{prop:invol}). Každá z těchto transformací je
+bijekce.
+\end{proof}
+
+\begin{remark}[Pozorování k návrhu]
+(a)~$\Key{0}$ a $\Key{1}$ jsou přičteny bezprostředně po sobě, takže jsou ekvivalentní jedinému
+klíči $\Key{0} \xor \Key{1}$; vstupní bělení tak nepřidává nezávislou masku. (b)~Tweak $\tau = r-1 \in [0, 14]$
+mění jen čtyři nejnižší bity každé poloviny buňky a v první rundě ($\tau = 0$) je identitou.
+Rundy se tedy liší především rundovními klíči a posuny.
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Použití v módu CTR}
+\label{sec:ctr}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Šifrovací primitivum z části~\ref{sec:engine} je bloková permutace. WHY2 ji v referenční
+implementaci používá v módu \emph{Counter} (CTR); tento mód \emph{není součástí primitiva} --
+jde o oddělenou konstrukci, kterou lze nahradit jiným módem (viz poznámka na konci části).
+
+\subsection{Čítač}
+
+Grid $\mathbf{Y} \in \Wd^{H \times W}$ interpretujeme jako velké celé číslo ve formátu
+little-endian, jehož $l$-tým 64bitovým slovem ($l = 1, \ldots, A$, od nejméně významného) je buňka
+$y_l = y_{i,j}$ s lineárním indexem $l = (i-1)W + j$ v řádkovém pořadí:
+\[
+  \nu(\mathbf{Y}) \;=\; \sum_{l=1}^{A} y_l \cdot 2^{64(l-1)} .
+\]
+Pro $c \in [0, 2^{64})$ je $\mathbf{Y} \add c$ Grid odpovídající číslu $\nu(\mathbf{Y}) + c \bmod 2^{64A}$
+(přenosy se šíří mezi buňkami).
+
+\subsection{Definice}
+
+Nonce $\Nonce \in \Wd^{H \times W}$ je veřejná hodnota. Zprávu tvoří bloky (Gridy)
+$P_0, \ldots, P_{n-1}$; čítačová hodnota bloku $i$ je $o + i$, kde $o \in [0, 2^{64})$ je
+\emph{offset} (výchozí $0$; používá se při zpracování proudu po částech, kdy $o$ je počet již
+zpracovaných bloků):
+\begin{align}
+  \mathbf{KS}_i &\;=\; E_K\bigl(\Nonce \add ((o + i) \bmod 2^{64})\bigr) \quad \text{(keystream blok)}\\
+  C_i &\;=\; P_i \xor \mathbf{KS}_i \quad (i = 0, 1, \ldots, n-1)
+\end{align}
+\namedequation{Keystream a šifrový text v módu CTR}
+Dešifrování je totožná operace: $P_i = C_i \xor \mathbf{KS}_i$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  block/.style={draw=BlueDark, fill=BlueLight, rounded corners=3pt,
+                minimum width=2.4cm, minimum height=0.7cm, font=\footnotesize},
+  pblock/.style={draw=BlueDark, fill=BlueLight, rounded corners=3pt,
+                 minimum width=1.2cm, minimum height=0.7cm, font=\footnotesize},
+  xorcirc/.style={draw=BlueDark, circle, fill=white, minimum size=0.5cm, inner sep=0pt, font=\bfseries},
+  arrow/.style={-Stealth, thick, color=BlueDark}
+]
+
+\foreach \idx/\x in {0/0, 1/4.2, 2/8.4}{
+  \node[block]   (nonce\idx) at (\x, 3) {$\Nonce \add (o + \idx)$};
+  \node[block]   (ek\idx)    at (\x, 1.8) {$E_K(\cdot)$};
+  \node[xorcirc] (xor\idx)   at (\x, 0.6) {$\xor$};
+  \node[pblock]  (p\idx)     [left=0.6cm of xor\idx] {$P_{\idx}$};
+  \node[block]   (c\idx)     at (\x, -0.6) {$C_{\idx}$};
+
+  \draw[arrow] (nonce\idx) -- (ek\idx);
+  \draw[arrow] (ek\idx) -- (xor\idx);
+  \draw[arrow] (p\idx) -- (xor\idx);
+  \draw[arrow] (xor\idx) -- (c\idx);
+}
+
+\node[font=\Large, color=BlueDark] at (11.2, 0.6) {\ldots};
+
+\end{tikzpicture}
+\caption[Mód CTR]{Mód CTR s primitivem $E_K$. Keystream bloky jsou na sobě nezávislé, a lze je tedy
+počítat paralelně.}
+\label{fig:ctr}
+\end{figure}
+
+\subsection{Poslední neúplný blok}
+
+Je-li poslední blok kratší než $A$ slov, doplní se při jednorázovém šifrování nulovými slovy a
+výstupem je celý blok. Proudové rozhraní implementace (příloha~\ref{app:impl}) naopak XORuje
+zbývající slova s \emph{oříznutým} keystreamem a vrací právě tolik slov, kolik bylo na vstupu.
+
+\needspace{0.30\textheight}
+\subsection{Požadavky módu}
+
+\begin{assumption}[Jedinečnost nonce]\label{as:nonce}
+Dvojice (klíč, rozsah čítačů $[o, o+n)$ spolu s $\Nonce$) se nesmí opakovat.
+Znovupoužití $\Nonce$ s týmž klíčem a překrývajícími se čítači vede k
+\[
+  C_i \xor C'_i \;=\; P_i \xor P'_i \quad (\forall i)
+\]
+a zcela prozrazuje XOR plaintextů. Nonce se přenáší v otevřeném tvaru; nemusí být tajný.
+Čítač je 64bitový, jedním nonce lze tedy zpracovat nejvýše $2^{64}$ bloků.
+\end{assumption}
+
+\begin{remark}[Jiné módy]
+Primitivum $E_K$ lze použít v libovolném módu, který vyžaduje blokovou permutaci o velikosti bloku
+$64A$ bitů. Módy pevně vázané na jinou velikost bloku -- například GCM, jehož autentizační funkce GHASH
+pracuje nad $\F_{2^{128}}$ a předpokládá 128bitový blok -- s WHY2 použít přímo nelze.
+Autentizaci popsanou v části~\ref{sec:auth} lze naopak použít s libovolným módem.
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Autentizované šifrování (Encrypt-then-MAC)}
+\label{sec:auth}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Samotný CTR poskytuje pouze důvěrnost. Volitelný modul \texttt{auth} přidává integritu a autenticitu
+schématem Encrypt-then-MAC s HMAC-SHA256. Jde o oddělenou konstrukci nad výstupem libovolného
+šifrování.
+
+\subsection{Autentizace}
+
+\begin{equation}
+  T \;=\; \mathrm{HMAC\text{-}SHA256}\bigl(K_{\mathrm{mac}},\;\BE(\Nonce) \concat \BE(C_0) \concat \cdots \concat \BE(C_{n-1})\bigr)
+\end{equation}
+\namedequation{Výpočet HMAC-SHA256 autentizačního tagu}
+kde $K_{\mathrm{mac}} \in \{0,1\}^{256}$ a $\BE(\cdot)$ je serializace definovaná v části~2.
+
+Binární formát autentizovaného balíčku (síť / soubor):
+\[
+  \underbrace{T}_{\text{32 B}}
+  \concat
+  \underbrace{\BE(\Nonce)}_{\text{$8A$ B}}
+  \concat
+  \underbrace{\BE(C_0) \concat \cdots \concat \BE(C_{n-1})}_{\text{$8An$ B}}
+\]
+Při načítání se odmítne vstup kratší než $32 + 8A$ bajtů a vstup, jehož délka po odečtení tagu
+není násobkem $8A$.
+
+\needspace{0.34\textheight}
+\subsection{Ověření}
+
+Příjemce přepočítá $T'$ ze stejných dat a porovná jej s přijatým $T$ \emph{v konstantním čase}.
+
+\begin{tcolorbox}[warnbox]
+\textbf{Kritické požadavky pro bezpečné použití:}
+\begin{enumerate}
+  \item $K_{\mathrm{enc}}$ a $K_{\mathrm{mac}}$ \textbf{musí být nezávislé}: generované nezávisle,
+        nebo odvozené z různých větví KDF (např.\ HKDF-Expand s různými info poli).
+        Použití totožného klíče pro obojí podkopává bezpečnost schématu.
+  \item Ověření se \textbf{musí} provést \emph{před} dešifrováním. Pokud $T' \neq T$, data se
+        zahodí bez dalšího zpracování.
+  \item Nonce je zahrnut do vstupu HMAC, což chrání před jeho manipulací.
+\end{enumerate}
+\end{tcolorbox}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\needspace{0.34\textheight}
+\section{Bezpečnostní vlastnosti a předpoklady}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Vlastnosti}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Vlastnost} & \textbf{Popis} \\
+\midrule
+Permutace & $E_K$ je bijekce pro každý klíč (část~\ref{sec:ekdef}); SubCell je bijekce
+            (tvrzení~\ref{prop:subcell}), MixColumns je regulární (tvrzení~\ref{prop:invol}). \\
+Difuze po sloupcích & MixColumns má branch number $H+1$ (část~\ref{sec:mds}), což je pro matici
+            $H \times H$ maximum. \\
+Nelinearita & SubCell (ARX), bez vyhledávací tabulky $\Rightarrow$ odolnost vůči cache-timing útokům. \\
+Odvození klíčů & Rundovní klíče jsou funkcí 256bitového seed (část~\ref{sec:roundkeys}). \\
+Lavinový efekt & Návrh cílí na přibližně $50\,\%$ Hammingovu vzdálenost při 1bitové změně vstupu
+            i klíče; stávající jednorázové testy jsou však zatíženy novým náhodným nonce pro každé
+            volání (příloha~\ref{app:tests}), takže nejsou průkazem difuze primitiva. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Bezpečnostní předpoklady}
+
+\begin{assumption}
+Klíč $K$ je rovnoměrně náhodný a tajný.
+\end{assumption}
+
+\begin{assumption}
+Parametry $H, W$ jsou konzistentní po celou dobu používání klíče (šifrování i dešifrování).
+\end{assumption}
+
+Předpoklady týkající se nonce a čítače jsou součástí módu (předpoklad~\ref{as:nonce}), předpoklady
+týkající se klíčů MAC součástí části~\ref{sec:auth}.
+
+\needspace{0.62\textheight}
+\subsection{Otevřené kryptografické otázky}
+\label{sec:open}
+
+Následující body \textbf{nebyly formálně analyzovány} a jsou výzvou pro kryptografické hodnocení:
+
+\begin{tcolorbox}[warnbox]
+\begin{enumerate}
+  \item \textbf{Počet rund ($R-2 = 15$):} Je dostatečný pro odolnost vůči diferenciální a lineární
+        kryptoanalýze? Dolní odhad počtu aktivních ARX buněk po $r$ rundách nebyl odvozen;
+        branch number MixColumns se týká jen jedné vrstvy a ShiftRows je klíčově závislé.
+
+  \item \textbf{$S = 5$ iterací ARX v SubCell:} XTEA používá 64 iterací (32 cyklů). WHY2 tento
+        rozdíl kompenzuje 15 opakováními SubCell, avšak dostatečnost kombinace $S = 5$,
+        $R - 2 = 15$ nebyla formálně ověřena.
+
+  \item \label{oq:W} \textbf{Závislost na $W$:} Počet rund je pevný, ale mezisloupcová difuze
+        závisí jen na ShiftRows. Heuristicky stačí k tomu, aby se vliv jedné buňky mohl dostat do
+        všech sloupců, řádově $\lceil \log_H W \rceil$ rund; jde však jen o nutnou podmínku dosažitelnosti,
+        nikoli o bezpečnostní odhad. Chování pro velká $W$ (např.\ $W > 16$) nebylo analyzováno
+        (a $W = 1$ implementace odmítá).
+
+  \item \textbf{Slide a related-key útoky:} Rundy se liší rundovními klíči, posuny a nízkými bity tweaku;
+        formální analýza těchto útoků provedena nebyla.
+
+  \item \textbf{Vstupní bělení:} $\Key{0}$ je kombinován s $\Key{1}$ do jediného klíče (poznámka v
+        části~\ref{sec:ekdef}). Jeho přínos nebyl analyzován.
+
+  \item \textbf{Hardwarové postranní kanály:} ARX eliminuje cache-timing, avšak power analysis
+        a EM side-channel na fyzickém zařízení nebyly studovány.
+\end{enumerate}
+\end{tcolorbox}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\needspace{0.6\textheight}
+\section{Přehled celé šifry -- souhrn}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=BlueDark, fill=BlueLight, rounded corners=4pt, align=center,
+              font=\footnotesize, minimum height=0.8cm, text width=4.8cm},
+  key/.style={draw=BlueMid, fill=white, rounded corners=4pt, align=center,
+              font=\footnotesize, minimum height=0.8cm, text width=4.8cm},
+  wide/.style={draw=AlertRed, fill=white, rounded corners=5pt, align=center,
+               font=\footnotesize, minimum height=1.1cm, text width=9.6cm},
+  xorcirc/.style={draw=BlueDark, circle, fill=white, minimum size=0.55cm, inner sep=0pt, font=\bfseries},
+  arrow/.style={-Stealth, thick, color=BlueDark}
+]
+
+% levý sloupec: klíč
+\node[key] (k)  at (0,0)    {Klíč $K \in \Wd^{2A}$};
+\node[key] (km) at (0,-1.4) {\texttt{from\_key} $\to$ master Grid $\MK$};
+\node[key] (rk) at (0,-3.0) {SHA-256$(\BE(\MK))$ $\to$ ChaCha20 \\ $\to \Key{0}, \ldots, \Key{16}$};
+
+% pravý sloupec: čítač
+\node[key] (n)   at (6.6,0)    {Nonce $\Nonce$ a číslo bloku $i$};
+\node[box] (cnt) at (6.6,-1.4) {$\Nonce \add ((o + i) \bmod 2^{64})$};
+
+% primitivum
+\node[wide] (ek) at (3.3,-4.9)
+  {$E_K$: $\mathbf{B} \xor \Key{0}$; 15$\times$ (Key Addition $\to$ SubCell $\to$ ShiftRows $\to$ MixColumns);
+   $\xor\, \Key{16}$};
+
+\node[box] (ks) at (3.3,-6.4) {keystream $\mathbf{KS}_i$};
+\node[xorcirc] (x) at (3.3,-7.6) {$\xor$};
+\node[box, text width=2.2cm] (p) at (-0.4,-7.6) {$P_i$};
+\node[box] (c) at (3.3,-8.8) {$C_i$};
+\node[box, fill=WarnBg, draw=WarnBorder, text width=9.6cm] (h) at (3.3,-10.2)
+  {\textsc{(volitelně)} HMAC-SHA256$(K_{\mathrm{mac}},\; \BE(\Nonce) \concat \BE(C_0) \concat \cdots)$};
+
+\draw[arrow] (k) -- (km);
+\draw[arrow] (km) -- (rk);
+\draw[arrow] (n) -- (cnt);
+\draw[arrow] (rk.south) -- (ek.north -| rk.south);
+\draw[arrow] (cnt.south) -- (ek.north -| cnt.south);
+\draw[arrow] (ek) -- (ks);
+\draw[arrow] (ks) -- (x);
+\draw[arrow] (p) -- (x);
+\draw[arrow] (x) -- (c);
+\draw[arrow] (c) -- (h);
+
+\end{tikzpicture}
+\caption{Kompletní pipeline WHY2/REX v módu CTR}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection*{Stručný souhrn parametrů}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Kategorie} & \textbf{Parametr} & \textbf{Hodnota} \\
+\midrule
+\multirow{3}{*}{Volitelné (compile-time)} & Počet řádků $H$ & $\{4, 8, 16\}$, výchozí 8 \\
+ & Počet sloupců $W$ & $W \geq 2$, výchozí 8 \\
+ & Velikost bloku & $8 \cdot H \cdot W$ bajtů \\
+\midrule
+\multirow{4}{*}{Fixní konstanty} & Počet rundovních klíčů $R$ & 17 (15 klíčovaných rund) \\
+ & Iterací SubCell $S$ & 5 \\
+ & $\Delta_{32}$ & \texttt{0x9E3779B9} \\
+ & Těleso & $\F_2[x]/(x^{64} + x^4 + x^3 + x + 1)$ \\
+\midrule
+\multirow{4}{*}{Klíčový materiál} & Klíč $K$ & $2A$ slov ($128A$ bajtů) \\
+ & Master Grid $\MK$ & Grid $H \times W$ (\texttt{from\_key}) \\
+ & Rundovní klíče & $17 \times$ Grid $H \times W$ (SHA-256 + ChaCha20) \\
+ & MAC klíč & 32 bajtů (nezávislý) \\
+\midrule
+\multirow{3}{*}{Mód a autentizace} & Mód & CTR (nonce $=$ Grid, 64bitový čítač) \\
+ & Autentizace & Encrypt-then-MAC (HMAC-SHA256) \\
+ & Tag & 32 bajtů, ověření v konstantním čase \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\appendix
+\section{Poznámky k implementaci}
+\label{app:impl}
+% ══════════════════════════════════════════════════════════════════════════════
+
+Tato příloha shrnuje vlastnosti referenční implementace (Rust, crate \texttt{why2}, verze 1.6.0),
+které nejsou součástí specifikace šifry. Jiná implementace může zvolit jinak, pokud dává
+stejné výstupy.
+
+\subsection{Generování klíče a nonce}
+\label{app:keygen}
+
+Referenční implementace generuje klíč ze systémového CSPRNG (\texttt{SysRng}): 32bajtový seed
+inicializuje \texttt{ChaCha20Rng}, z něhož se odebere $2A$ slov. Nonce vzniká stejným mechanismem
+a transformací \texttt{from\_key}: $\Nonce \leftarrow \texttt{from\_key}(\texttt{generate\_key}())$.
+Dočasný materiál se po použití přepisuje nulami (crate \texttt{zeroize}); v této verzi to zahrnuje
+také \texttt{Grid} (implementace \texttt{ZeroizeOnDrop}) a předpočítané posuny řádků.
+
+Slova z proudu \texttt{ChaCha20Rng} (při odvozování rundovních klíčů i při generování klíče)
+implementace čte voláním \texttt{fill} nad polem \texttt{i64}; knihovna \texttt{rand} přitom pořadí
+bajtů normalizuje na little-endian na všech platformách (na big-endian strojích hodnoty prohazuje),
+takže jde o vlastnost knihovny \texttt{rand}, nikoli specifikace.
+
+\subsection{Kódování textu}
+
+Textové rozhraní kóduje každý Unicode kódový bod jako 32bitové číslo a dvojici znaků balí do
+jednoho 64bitového slova: první znak tvoří horních 32 bitů, druhý znak dolních 32 bitů (v big-endianovém
+zápisu slova tedy první znak leží v bajtech 0--3 a druhý v bajtech 4--7). Za posloupnost znaků se
+připojí terminátor \texttt{u32::MAX}, který není platným kódovým bodem; pokud je výsledný počet
+32bitových jednotek lichý, doplní se nulová jednotka. Při dekódování se postupuje od horní poloviny
+slova k dolní, zpracování končí na terminátoru \texttt{u32::MAX}, znak U+0000 se zachovává a
+výplň za terminátorem se ignoruje. Chybějící terminátor nebo neplatný kódový bod vedou k chybě
+\texttt{GridError::InvalidUnicode} bez prozrazení hodnoty. Specifikace šifry pracuje s posloupností
+slov, resp.\ bitů, a tímto kódováním se nezabývá.
+
+\subsection{Datové struktury}
+
+\texttt{EncryptedData} obsahuje bloky $C_i$, nonce a pole \texttt{key} s \emph{master Gridem} $\MK$
+(nikoli se surovým klíčem $K$); pole slouží jako pomůcka pro cyklus šifrování/dešifrování a
+neslouží k serializaci ani přenosu. \texttt{AuthenticatedData} je odesílatelská struktura nesoucí
+32bajtový tag a \texttt{EncryptedData}. Při načítání bajtů vzniká přijímací
+\texttt{AuthenticatedPacket}, který nese pouze tag, nonce a šifrovací bloky (žádný klíč);
+\texttt{AuthenticatedPacket::open} nejprve ověří tag a teprve poté připojí klíč předaný volajícím.
+\texttt{DecryptedData} vrací celé Gridy (výstup je doplněn nulami na celý blok).
+
+\subsection{SIMD a běhové větvení}
+
+SubCell a MixColumns zpracovávají čtyři 64bitové buňky (jeden 256bitový registr) najednou.
+Na x86-64 se při běhu zjistí dostupnost AVX2 a zvolí se varianta s intrinsics; jinak se použije
+přenosná varianta. Díky tomu je i binárka sestavená pro základní cíl \texttt{x86-64} vektorizovaná.
+Násobení v $\GF$ používá výhradně posuny a XOR (\texttt{xtime}), bez instrukcí
+carry-less multiply.
+
+\subsection{Konstantní čas}
+
+Cargo feature \texttt{constant-time} (zapnutá \emph{ve výchozím nastavení}) používá knihovnu
+\texttt{subtle}. ShiftRows se v ní provádí barrel-shifterem s maskami, bez větvení na tajném posunu;
+výpočet posunů (násobení s horní polovinou) je konstantní ve všech konfiguracích. ARX a XOR/posuny
+v MixColumns jsou bez větvení a bez tabulek. Při zapnuté feature \texttt{constant-time} probíhá
+inkrementace čítače v konstantním čase (vždy projde celý Grid); podle revizní poznámky to není
+nutné, protože nonce a čítač jsou veřejné. Porovnání MAC je v konstantním čase.
+
+\subsection{Paralelismus a proudové rozhraní}
+
+Keystream bloky jsou nezávislé, \texttt{apply\_ctr} je proto počítá paralelně
+(work-stealing threadpool Rayon). Pro krátké dávky (méně než $4$ bloky) se výpočet provádí
+v aktuálním vlákně, protože režie fondu vláken přesahuje cenu jednoho bloku. Posuny $\sigma(\Key{t})$
+závisejí jen na rundovních klíčích, a při proudovém zpracování se proto počítají jednou při
+vytvoření \texttt{RexStream}. \texttt{RexStream} udržuje globální počítadlo bloků (offset $o$
+z části~\ref{sec:ctr}), buferuje nekompletní blok a v \texttt{finalize} jej zpracuje oříznutým
+keystreamem.
+
+\subsection{Testovací sada}
+\label{app:tests}
+
+Implementace obsahuje automatizované testy (spouštěné v CI pipeline s \texttt{--release}):
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Test} & \textbf{Popis a kritérium úspěchu} \\
+\midrule
+\texttt{encrypt\_decrypt} &
+  Round-trip test na třech velikostech vstupu (small, medium, large).
+  Kritérium: \texttt{plaintext == decrypt(encrypt(plaintext))}. \\[4pt]
+\texttt{verify\_multi\_grid\_overflow} &
+  Velký vstup musí být rozložen do $\geq 3$ Gridů. Ověřuje korektní dělení dat na bloky. \\[4pt]
+\texttt{test\_input\_diffusion} &
+  Test lavinového efektu: pro každý bit vstupu se překlopí 1 bit a měří se
+  Hammingova vzdálenost výstupu. Kritérium: průměrná difuze $d \in (40\,\%, 60\,\%)$.
+  Poznámka: každé volání \texttt{encrypt} generuje nový nonce, takže test neměří difuzi
+  primitiva při pevném nonce. \\[4pt]
+\texttt{test\_key\_diffusion} &
+  Stejné jako předchozí, ale překlopují se bity klíče. Kritérium: $d \in (40\,\%, 60\,\%)$;
+  platí stejná poznámka o novém nonce pro každé volání. \\[4pt]
+\texttt{test\_auth\_tamper\_resistance} &
+  Ověří, že HMAC detekuje: (a) překlopení bitu v šifrovém textu, (b) změnu nonce,
+  (c) změnu HMAC tagu. Kritérium: ověření musí selhat v každém případě. \\[4pt]
+\texttt{test\_ciphertext\_entropy} &
+  Shannonova entropie šifrového textu pro vstup s nízkou entropií (10\,000$\times$ znak \texttt{'A'}).
+  Kritérium: $H_{\mathrm{Shannon}} > 7{,}95$ bitů/bajt (maximum je 8). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Sada dále obsahuje regresní a integrační testy pro plán posunů řádků, kódování řetězců a binární
+délky, nezávislost rozsahů nonce, správu dimenzí Gridu, nulování paměti, proudové rozhraní a
+balíčky \texttt{AuthenticatedPacket}.
+
+Shannonova entropie je definována jako:
+\begin{equation}
+  H \;=\; -\sum_{b=0}^{255} p_b \log_2 p_b
+  \qquad \text{kde } p_b = \frac{\text{počet výskytů bajtu } b}{\text{celkový počet bajtů}}
+\end{equation}
+\namedequation{Definice Shannonovy entropie}
+
+\enlargethispage{1.5\baselineskip}
+\vspace{1em}
+\noindent\rule{\linewidth}{0.4pt}\\[0.3em]
+{\small\itshape
+Dokument sestaven z analýzy zdrojového kódu WHY2 v1.6.0. \\
+Repozitář: \url{https://git.satan.red/ENGO150/WHY2}
+}
+
+\end{document}

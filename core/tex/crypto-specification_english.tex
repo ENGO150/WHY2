@@ -1,0 +1,1162 @@
+\documentclass[a4paper,11pt]{article}
+
+% ─── Packages ──────────────────────────────────────────────────────────────────
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english, provide=*]{babel}
+
+\usepackage{geometry}
+\geometry{a4paper, top=2.5cm, bottom=2.5cm, left=2.5cm, right=2.5cm}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools}
+\usepackage{bm}
+
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{longtable}
+\usepackage{tabularx}
+
+\usepackage{hyperref}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{caption}
+\usepackage{float}
+
+\usepackage{algorithm2e}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\tcbuselibrary{breakable, skins}
+
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, shapes.geometric, positioning, fit, backgrounds, decorations.pathreplacing, calc}
+
+\usepackage{graphicx}
+\usepackage{mdframed}
+
+\usepackage{tocloft}
+\usepackage{needspace}
+
+\newlistof{equations}{equ}{List of Equations}
+\newcommand{\listequationsname}{List of Equations}
+\setlength{\cftequationsindent}{1.5em}
+\setlength{\cftequationsnumwidth}{2.3em}
+
+\cftpagenumbersoff{section}
+\cftpagenumbersoff{subsection}
+\cftpagenumbersoff{subsubsection}
+\cftpagenumbersoff{figure}
+\cftpagenumbersoff{equations}
+
+% ─── Colours ───────────────────────────────────────────────────────────────────
+\definecolor{BlueDark}{HTML}{1F3864}
+\definecolor{BlueMid}{HTML}{2E75B6}
+\definecolor{BlueLight}{HTML}{D6E4F0}
+\definecolor{GreyLight}{HTML}{F2F2F2}
+\definecolor{CodeBg}{HTML}{1E2933}
+\definecolor{CodeFg}{HTML}{C8D6E5}
+\definecolor{WarnBg}{HTML}{FFF3CD}
+\definecolor{WarnBorder}{HTML}{F0A500}
+\definecolor{OkGreen}{HTML}{1A7A4A}
+\definecolor{AlertRed}{HTML}{C0392B}
+\definecolor{AlgoBg}{HTML}{F7F9FC}
+
+% ─── Hyperref setup ────────────────────────────────────────────────────────────
+\hypersetup{
+  colorlinks=true,
+  linkcolor=BlueMid,
+  urlcolor=BlueMid,
+  citecolor=BlueMid,
+  pdftitle={WHY2/REX -- Cryptographic Specification},
+  pdfauthor={Specification compiled from code v1.6.0}
+}
+
+% ─── Header / footer ───────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{BlueDark}{\textbf{WHY2 / REX}} \textcolor{BlueMid}{-- Cryptographic Specification}}
+\fancyhead[R]{\small\textcolor{gray}{v1.6.0 \textbullet{} October 2026}}
+\fancyfoot[C]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Section styling ───────────────────────────────────────────────────────────
+\titleformat{\section}{\large\bfseries\color{BlueDark}}{\thesection}{1em}{}[\color{BlueMid}\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{BlueMid}}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\itshape\color{BlueDark}}{\thesubsubsection}{1em}{}
+
+% ─── Tcolorbox styles ──────────────────────────────────────────────────────────
+\tcbset{
+  warnbox/.style={
+    colback=WarnBg, colframe=WarnBorder, arc=3pt,
+    boxrule=1pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+    enhanced,
+    borderline west={3pt}{0pt}{WarnBorder}
+  },
+  infobox/.style={
+    colback=BlueLight, colframe=BlueMid, arc=3pt,
+    boxrule=0.6pt, left=8pt, right=8pt, top=6pt, bottom=6pt,
+    breakable, enhanced,
+    borderline west={3pt}{0pt}{BlueMid}
+  },
+  algobox/.style={
+    enhanced, breakable,
+    colback=AlgoBg,
+    colframe=BlueMid!60,
+    boxrule=0.7pt,
+    arc=4pt,
+    left=4pt, right=4pt, top=2pt, bottom=4pt,
+    attach boxed title to top left={yshift=-2.5mm, xshift=6mm},
+    boxed title style={
+      colback=BlueDark,
+      colframe=BlueDark,
+      boxrule=0pt,
+      arc=3pt,
+      left=6pt, right=6pt, top=2pt, bottom=2pt
+    },
+    fonttitle=\small\bfseries\ttfamily\color{white},
+  }
+}
+
+% ─── Algorithm2e setup ─────────────────────────────────────────────────────────
+% Comments are aligned to the right at the end of the line: \Comment*[r]{text}
+\SetAlgoLined
+\SetAlgoSkip{medskip}
+\DontPrintSemicolon
+\SetKwComment{Comment}{\textcolor{gray}{$\triangleright$ }}{}
+\SetCommentSty{emph}
+\SetKw{KwAnd}{and}
+\SetKw{KwOr}{or}
+\SetKw{KwNot}{not}
+\SetKwProg{Fn}{Function}{}{}
+
+% ─── Math helpers ──────────────────────────────────────────────────────────────
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Wd}{\mathbb{W}}                 % set of 64-bit words
+\newcommand{\GF}{\mathbb{F}_{2^{64}}}
+\newcommand{\rot}[2]{\mathrm{ROL}_{#1}(#2)}
+\newcommand{\ror}[2]{\mathrm{ROR}_{#1}(#2)}
+\newcommand{\xor}{\oplus}
+\newcommand{\add}{\boxplus}
+\newcommand{\addT}{\boxplus_{32}}
+\newcommand{\concat}{\,\|\,}
+\newcommand{\Grid}{\mathbf{G}}
+\newcommand{\MK}{\mathbf{K}_{M}}
+\newcommand{\Key}[1]{\mathbf{K}^{(#1)}}
+\newcommand{\Nonce}{\mathbf{N}}
+\newcommand{\BE}{\mathrm{BE}}
+\newcommand{\floor}[1]{\left\lfloor#1\right\rfloor}
+\newcommand{\ceil}[1]{\left\lceil#1\right\rceil}
+\newcommand{\wt}{\mathrm{wt}}
+
+\renewcommand{\cfttoctitlefont}{\large\bfseries\color{BlueDark}}
+\renewcommand{\cftloftitlefont}{\large\bfseries\color{BlueDark}}
+\renewcommand{\cftequtitlefont}{\large\bfseries\color{BlueDark}}
+
+\renewcommand{\cftaftertoctitle}{%
+  \par\vspace{-0.5em}\noindent\textcolor{BlueMid}{\rule{\linewidth}{0.4pt}}\par\vspace{0.5em}}
+\renewcommand{\cftafterloftitle}{%
+  \par\vspace{-0.5em}\noindent\textcolor{BlueMid}{\rule{\linewidth}{0.4pt}}\par\vspace{0.5em}}
+\renewcommand{\cftafterequtitle}{%
+  \par\vspace{-0.5em}\noindent\textcolor{BlueMid}{\rule{\linewidth}{0.4pt}}\par\vspace{0.5em}}
+
+\newcommand{\namedequation}[1]{%
+  \addcontentsline{equ}{equations}{\protect\numberline{\theequation}#1}%
+}
+
+\theoremstyle{definition}
+\newtheorem{assumption}{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+\theoremstyle{plain}
+\newtheorem{proposition}{Proposition}
+\renewcommand{\proofname}{Proof}
+
+% ─── Reserve space for headings ────────────────────────────────────────────────
+\AddToHook{cmd/section/before}{\needspace{12\baselineskip}}
+\AddToHook{cmd/subsection/before}{\needspace{10\baselineskip}}
+\AddToHook{cmd/subsubsection/before}{\needspace{6\baselineskip}}
+\AddToHook{env/assumption/before}{\needspace{5\baselineskip}}
+\AddToHook{env/remark/before}{\needspace{5\baselineskip}}
+\AddToHook{env/proposition/before}{\needspace{6\baselineskip}}
+
+% ──────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+% ─── Title page ────────────────────────────────────────────────────────────────
+\begin{titlepage}
+\centering
+\vspace*{3cm}
+
+{\Huge\bfseries\color{BlueDark} WHY2 / REX}\\[0.5em]
+{\Large\itshape\color{BlueMid} Cryptographic Specification of the Cipher}\\[2em]
+
+\noindent\rule{\linewidth}{1pt}\vspace{1em}
+
+\begin{tabular}{rl}
+  \textbf{Implementation version:} & 1.6.0 \\
+  \textbf{Date:}                   & October 2026 \\
+  \textbf{Implementation author:}  & Václav Šmejkal \\
+  \textbf{Repository:}             & \url{https://git.satan.red/ENGO150/WHY2} \\
+  \textbf{License:}                & GNU GPL v3.0 \\
+  \textbf{Implementation language:} & Rust (stable toolchain) \\
+\end{tabular}
+
+\vspace{1em}
+\noindent\rule{\linewidth}{1pt}\vspace{2em}
+
+\begin{tcolorbox}[warnbox]
+\textbf{\color{WarnBorder}Warning:} WHY2 is an \emph{experimental} symmetric cipher. It has not been
+subjected to a formal cryptographic audit or academic analysis. It must not be deployed in production
+systems requiring certified security.
+This document serves exclusively for analytical and academic discussion.
+\end{tcolorbox}
+
+\vspace{0.8em}
+\begin{tcolorbox}[infobox]
+\textbf{Document origin:} This document was partially written with the help of AI; the WHY2/REX cipher itself was not.
+\end{tcolorbox}
+
+\vfill
+{\small Document compiled from analysis of source code version \texttt{1.6.0}.
+The specification describes the encryption primitive (Sections~\ref{sec:params}--\ref{sec:engine}),
+its use in CTR mode (Section~\ref{sec:ctr}), and optional authentication (Section~\ref{sec:auth});
+implementation details are separated into Appendix~\ref{app:impl}.}
+\end{titlepage}
+
+% ─── Table of contents ─────────────────────────────────────────────────────────
+\tocloftpagestyle{empty}
+\pagestyle{empty}
+\tableofcontents
+\listoffigures
+\listofequations
+\newpage
+\pagestyle{fancy}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Abstract}
+% ══════════════════════════════════════════════════════════════════════════════
+
+WHY2 (internally designated \textbf{REX} -- \textit{Rasterized Encryption eXtended}) is an experimental
+block cipher with a configurable block size. The block has the form of a matrix with $H$ rows and $W$
+columns of 64-bit words, called a \emph{Grid}. The cipher is realized as an \textbf{SPN}
+(Substitution-Permutation Network) and is a \emph{permutation} of the set of all Grids,
+parameterized by a key. Its key differences from standardized ciphers are:
+
+\begin{itemize}
+  \item \textbf{ARX instead of an S-box:} Non-linearity is achieved using Add-Rotate-XOR operations
+        (inspired by TEA/XTEA), eliminating cache side-channel attacks (cache-timing attacks).
+  \item \textbf{Configurable block:} The block dimensions $H \times W$ are a parameter.
+  \item \textbf{MDS diffusion over $\GF$:} Column diffusion is multiplication by a fixed involutory
+        MDS matrix over the finite field $\GF$, whose coefficients are sums of small powers of $x$
+        (multiplication is therefore just a shift and XOR).
+  \item \textbf{Key-dependent row shifts:} The permutation of cells within rows (ShiftRows) is
+        parameterized by the round keys.
+\end{itemize}
+
+The cipher is used in the implementation in CTR mode with an optional Encrypt-then-MAC scheme. Both are
+\emph{overlays} on top of the primitive and are described separately (Sections~\ref{sec:ctr} and~\ref{sec:auth}).
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Terminology and Notation}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Notation}
+
+\begin{center}
+\begin{tabular}{@{}p{3.6cm}p{11.2cm}@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+$\Wd$ & Set of 64-bit words $\{0,1\}^{64}$. A word $w = (w_{63}, \ldots, w_0)$ is identified
+        with the integer $\sum_k w_k 2^k \in [0, 2^{64})$ and (in Section~\ref{sec:field}) with an element
+        of the field $\GF$. In the implementation it is stored as \texttt{i64} (two's complement) and
+        reinterpreted as \texttt{u64} for all operations here. \\
+$\xor$ & Bitwise exclusive OR (XOR); in the field $\GF$, addition \\
+$\add$, $\addT$ & Addition modulo $2^{64}$, or modulo $2^{32}$, respectively \\
+$\ll$, $\gg$ & Logical shift left (bits shifted out are discarded), or right, respectively \\
+$\rot{s}{x}$, $\ror{s}{x}$ & Cyclic rotation of a 64-bit word $x$ left, or right, respectively, by $s$ bits \\
+$x \cdot y$ & Product in the field $\GF$ (Section~\ref{sec:field}) \\
+$\lfloor x \rfloor$, $\lceil x \rceil$ & Floor and ceiling, respectively \\
+$\concat$ & Concatenation of byte strings \\
+$\BE(\Grid)$ & Serialization of a Grid: concatenation of cells in row-major order, each as an 8-byte
+               big-endian number \\
+$\Wd^{H \times W}$ & Set of Grids with $H$ rows and $W$ columns \\
+$g_{i,j}$ & Cell of Grid $\Grid$ in row $i \in [1, H]$ and column $j \in [1, W]$ \\
+$A = H \cdot W$ & Number of cells in the Grid \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{remark}[Indexing]
+Matrix and vector elements are indexed from~1 and dimensions are given in the order
+\emph{rows~$\times$~columns} ($H \times W$), as is customary in mathematics. The implementation indexes
+from~0 (\texttt{[[i64; W]; H]}), which corresponds to an offset of one. The only exception are the
+indices $d$ in the definition of the Hadamard matrix (Section~\ref{sec:mds}), where the expression
+$d = (i-1) \oplus (k-1)$ uses the 0-based bit representations of the numbers.
+\end{remark}
+
+\subsection{Key Terminology}
+
+\begin{description}[leftmargin=3.9cm, labelwidth=3.7cm]
+  \item[Grid $\Grid$] The basic data type -- an element of $\Wd^{H \times W}$, stored row-major in
+        memory. It serves as cipher state, key and counter block.
+  \item[$H, W$] Number of rows and columns of the Grid. Compile-time constants (Section~\ref{sec:params}).
+  \item[Key $K$] Vector $K \in \Wd^{2A}$ (Section~\ref{sec:keys}).
+  \item[Master Grid $\MK$] Grid created from the key by the \texttt{from\_key} function; input to the
+        key schedule.
+  \item[Round keys] Grids $\Key{0}, \ldots, \Key{R-1}$ derived from $\MK$.
+  \item[SubCell] Nonlinear ARX transformation applied to each cell separately.
+  \item[ShiftRows] Cyclic rotation of each row to the left by a key-dependent number of cells.
+  \item[MixColumns] Multiplication of each column by a fixed MDS matrix over $\GF$.
+  \item[$E_K$] Encryption primitive: a permutation $\Wd^{H \times W} \to \Wd^{H \times W}$
+        (Section~\ref{sec:engine}).
+\end{description}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Cipher Parameters}
+\label{sec:params}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Optional Parameters (Compile-Time)}
+
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Default} & \textbf{Constraint} & \textbf{Description} \\
+\midrule
+$H$ & 8 & $H \in \{4, 8, 16\}$ & Number of Grid rows \\
+$W$ & 8 & $W \geq 2$ & Number of Grid columns \\
+$A = H \cdot W$ & 64 & $\geq 8$ & Number of Grid cells \\
+Block size & 512 B & $8A$ bytes & $A$ cells of 8 bytes each \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Parameters $H$ and $W$ are Rust \emph{const generics} -- they are part of the type signature and must be
+consistent throughout the entire lifetime of a key (encryption and decryption). The constraint
+$H \in \{4,8,16\}$ is given by the implementation: the MDS matrices in Section~\ref{sec:mds} are
+constructed precisely for these heights.
+
+\begin{remark}[Choice of $W$]
+The algorithm does not bound $W$ from above: MixColumns processes columns independently and row shifts
+lie in $[0, W)$ for any $W \geq 2$. The number of rounds is fixed and does not depend on $W$.
+Inter-column diffusion is provided \emph{only} by ShiftRows (a permutation of cells within a row)
+together with MixColumns. The implementation rejects $W = 1$ (\texttt{Grid::new} requires $W \geq 2$):
+for $W = 1$, ShiftRows is the identity and the cipher has no inter-column diffusion (the block is a
+single column), which has not been analyzed. For large $W$ (e.g.\ $W > 16$), the dependence of security
+on $W$ has likewise not been analyzed; see open question~\ref{oq:W} in Section~\ref{sec:open}.
+\end{remark}
+
+\subsection{Fixed Constants}
+
+The following constants are part of the specification and \emph{must not} be changed without
+cryptographic analysis:
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Constant} & \textbf{Value} & \textbf{Derivation / note} \\
+\midrule
+$R$ (\texttt{ROUND\_KEYS}) & $17$ & Length of the key schedule $\Key{0},\ldots,\Key{16}$ \\
+$R - 2$ & $15$ & Number of keyed rounds \\
+$S$ (\texttt{SUBCELL\_ROUNDS}) & $5$ & Number of ARX loop iterations in SubCell \\
+$\Delta_{32}$ & \texttt{0x9E3779B9} & $\lfloor 2^{32} / \varphi \rfloor$, golden ratio $\varphi = \frac{1+\sqrt{5}}{2}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The key schedule is consumed as \emph{input whitening, rounds, output whitening}:
+$\Key{0}$ is added before the first round, $\Key{R-1}$ after the last, and each of the keys
+$\Key{1}, \ldots, \Key{R-2}$ controls one round. Output whitening is essential: without it the
+permutation would end in a public, unkeyed, invertible MixColumns layer that an attacker could ``peel
+off'' without any effort, and would thus attack a cipher one round shorter.
+
+The value $\Delta_{32} = \lfloor 2^{32}/\varphi \rfloor$ is a constant of the TEA and XTEA ciphers. Its
+derivation from the golden ratio is an example of the \emph{nothing-up-my-sleeve} technique (a publicly
+verifiable constant derived from a mathematical constant, for which intentional backdoors can be ruled
+out). In SubCell it is added in every iteration, so the value of \textit{sum} differs in every iteration
+and no cycles arise.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{The Field $\GF$ and MDS Matrices}
+\label{sec:field}
+% ══════════════════════════════════════════════════════════════════════════════
+
+The MixColumns layer is linear over a field of characteristic~2, so words in this section are
+understood as elements of a finite field. (Other parts of the cipher use, besides XOR, addition modulo
+$2^{64}$, or $2^{32}$, respectively, i.e.\ operations of the ring $\Z_{2^n}$, not of a field.)
+
+\subsection{The Field $\GF$}
+
+The field $\GF = \F_2[x] / (p(x))$ is determined by the irreducible polynomial
+\begin{equation}
+  p(x) \;=\; x^{64} + x^4 + x^3 + x + 1 .
+\end{equation}
+We identify a word $w \in \Wd$ with the polynomial $\sum_{k=0}^{63} w_k x^k$. Addition in $\GF$ is XOR.
+Multiplication $x \cdot w$ (let us denote it $\mathrm{xtime}$) is a shift left by one bit and, if the
+highest bit is shifted out, XOR with $p(x) - x^{64} = x^4 + x^3 + x + 1$, i.e.\ with the constant
+\texttt{0x1B}:
+\begin{equation}
+  \mathrm{xtime}(w) \;=\; (w \ll 1) \;\xor\; \bigl(\mathtt{0x1B} \cdot (w \gg 63)\bigr) .
+\end{equation}
+\namedequation{Multiplication by $x$ in $\GF$}
+Multiplication by $x^e$ is $e$-fold application of $\mathrm{xtime}$; the product of an arbitrary element
+with an element $\sum_e c_e x^e$ ($c_e \in \{0,1\}$) is the XOR of the corresponding $x^e \cdot w$.
+
+\subsection{The MDS Matrix $M_H$}
+\label{sec:mds}
+
+For $H \in \{4, 8, 16\}$ there is a \emph{Hadamard} matrix $M_H = (\mu_{i,k})_{i,k \in [1,H]}$ over $\GF$,
+\begin{equation}
+  \mu_{i,k} \;=\; m_{(i-1) \oplus (k-1)} ,
+\end{equation}
+where $m = (m_0, \ldots, m_{H-1})$ is its first row and $\oplus$ in the index is the bitwise XOR of the
+numbers $i-1$, $k-1 \in [0, H)$. The rows $m$ (coefficients are written as integers; each number is also a
+polynomial according to the preceding paragraph):
+
+\begin{center}
+\begin{tabular}{@{}cl@{}}
+\toprule
+$H$ & First row $m = (m_0, \ldots, m_{H-1})$ \\
+\midrule
+4  & $(1,\ 2,\ 4,\ 6)$ \\
+8  & $(1,\ 2,\ 3,\ 8,\ 4,\ 10,\ 9,\ 14)$ \\
+16 & $(1,\ 2,\ 3,\ 8,\ 4,\ 32,\ 64,\ 16,\ 5,\ 128,\ 6,\ 18,\ 12,\ 65,\ 132,\ 37)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each coefficient is a sum of powers of $x$ with a small exponent (less than 4 for $H \in \{4,8\}$,
+less than 8 for $H = 16$), so multiplication with a coefficient is a few steps of $\mathrm{xtime}$ and
+XOR; general multiplication in $\GF$ is not needed.
+
+\begin{proposition}[Involution]\label{prop:invol}
+For each matrix $M_H$, $M_H^2 = I$, i.e.\ $M_H^{-1} = M_H$.
+\end{proposition}
+\begin{proof}
+The map $l \mapsto d = (i-1)\oplus(l-1)$ is a bijection $[1,H] \to [0,H)$, therefore
+\[
+  (M_H^2)_{i,k} \;=\; \bigoplus_{l=1}^{H} \mu_{i,l}\,\mu_{l,k}
+  \;=\; \bigoplus_{d=0}^{H-1} m_d \cdot m_{d \oplus e}, \qquad e = (i-1)\oplus(k-1).
+\]
+If $e \neq 0$, then $d \mapsto d \oplus e$ is a fixed-point-free involution, so the terms
+$m_d m_{d\oplus e}$ and $m_{d\oplus e} m_d$ pair up and cancel in characteristic~2; their sum is $0$.
+For $e = 0$ (i.e.\ $i = k$), the sum is $\bigoplus_d m_d^2 = \bigl(\bigoplus_d m_d\bigr)^2$, because
+squaring is additive in characteristic~2. All three rows $m$ have the XOR of their entries equal to $1$
+(e.g.\ $1\oplus2\oplus4\oplus6 = 1$), so $(M_H^2)_{i,i} = 1$.
+\end{proof}
+
+Proposition~\ref{prop:invol} also proves that $M_H$ is regular, and therefore the MixColumns
+transformation (Section~\ref{sec:mixcolumns}) is a bijection.
+
+\begin{remark}[MDS property and choice of coefficients]
+The matrix $M_H$ is \emph{MDS}: all of its square submatrices are regular, and therefore it has
+\emph{branch number} $H+1$, i.e.\ for every nonzero column $\mathbf{x} \in \GF^H$,
+$\wt(\mathbf{x}) + \wt(M_H \mathbf{x}) \geq H + 1$, where $\wt$ is the number of nonzero entries.
+Regularity of all $\binom{2H}{H} - 1$ submatrices ($69$, $12{,}869$, and $601{,}080{,}389$ for
+$H = 4, 8, 16$, respectively) was verified by exhaustive enumeration, not derived by a general
+construction. The coefficients $m$ for $H = 8$ are the lexicographically smallest vector with small
+entries (below 16) that generates an MDS matrix with $\bigoplus_d m_d = 1$, among vectors of minimum
+total Hamming weight (13); the matrix for $H = 4$ arose by the same construction. For $H = 16$, the first
+half of the row is the smallest vector generating an order-8 MDS matrix at minimum weight over
+coefficients below 256, and the second half is the smallest found completion that keeps the whole matrix
+MDS and has sum~1; global minimality is not claimed for $H=16$ (the order-16 space was not exhausted).
+The coefficients are therefore not chosen manually from a larger set of equally good candidates.
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Key and Key Schedule}
+\label{sec:keys}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Key}
+
+The cipher key is the vector
+\[
+  K = (v_1, \ldots, v_{2A}) \in \Wd^{2A}
+\]
+consisting of $2A$ 64-bit words (for the default $8 \times 8$ this is $1024$ bytes). The implementation
+requires exactly $2A$ words and rejects any other length. The key must be uniformly random. The method
+of generating it is \emph{not part of the cipher specification}: any cryptographically secure source of
+randomness may be used, possibly with custom entropy processing (e.g.\ according to NIST SP~800-90A/B/C
+or BSI AIS~20/31). The reference implementation generates the key in the manner described in
+Appendix~\ref{app:keygen}.
+
+\needspace{0.38\textheight}
+\subsection{Key-to-Grid Transformation (\texttt{from\_key})}
+\label{sec:fromkey}
+
+From the input vector of $2A$ words, a Grid is created by a nonlinear combination of its two halves.
+The rotations depend on the values themselves (crosswise), so even the rotation angles are not fixed:
+
+\begin{tcolorbox}[algobox, title={from\_key$(v_1,\ldots,v_{2A})$}]
+\begin{algorithm}[H]
+\KwIn{$v \in \Wd^{2A}$}
+\KwOut{Grid $\Grid \in \Wd^{H \times W}$}
+\For{$l \leftarrow 1$ \KwTo $A$}{
+  $a \leftarrow v_l \add v_{l+A}$\;
+  $b \leftarrow v_l \xor v_{l+A}$\;
+  $\rho_a \leftarrow b \bmod 64$,\quad $\rho_b \leftarrow a \bmod 64$ \Comment*[r]{angles from the \emph{original} $a$, $b$}
+  $i \leftarrow \ceil{l / W}$,\quad $j \leftarrow l - (i-1)\,W$ \Comment*[r]{row and column of cell $l$}
+  $g_{i,j} \leftarrow \rot{\rho_a}{a} \xor \ror{\rho_b}{b} \xor (l - 1)$ \Comment*[r]{$l-1$ separates positions}
+}
+\Return{$\Grid$}
+\end{algorithm}
+\end{tcolorbox}
+
+Formally, for $l = (i-1)W + j$, $a_l = v_l \add v_{l+A}$ and $b_l = v_l \xor v_{l+A}$:
+\begin{equation}
+  g_{i,j} \;=\; \rot{\,b_l \bmod 64\,}{a_l} \;\xor\; \ror{\,a_l \bmod 64\,}{b_l} \;\xor\; (l - 1)
+\end{equation}
+\namedequation{Key-to-Grid transformation}
+
+\subsection{Round Key Derivation}
+\label{sec:roundkeys}
+
+From the master Grid $\MK = \texttt{from\_key}(K)$, $R = 17$ round keys are deterministically derived:
+
+\begin{tcolorbox}[algobox, title={generate\_round\_keys$(\MK)$}]
+\begin{algorithm}[H]
+\KwIn{$\MK \in \Wd^{H \times W}$}
+\KwOut{$\Key{0}, \ldots, \Key{R-1} \in \Wd^{H \times W}$}
+$\textit{seed} \leftarrow \mathrm{SHA256}\bigl(\BE(\MK)\bigr)$ \Comment*[r]{32 bytes}
+$\mathrm{rng} \leftarrow \mathrm{ChaCha20Rng}(\textit{seed})$\;
+\For{$t \leftarrow 0$ \KwTo $R-1$}{
+  $w^{(t)} \leftarrow$ next $2A$ words from the $\mathrm{rng}$ stream \Comment*[r]{without reinitialization}
+  $\Key{t} \leftarrow \texttt{from\_key}(w^{(t)})$\;
+}
+\Return{$\Key{0}, \ldots, \Key{R-1}$}
+\end{algorithm}
+\end{tcolorbox}
+
+The full derivation chain:
+\begin{equation}
+  K \xrightarrow{\texttt{from\_key}} \MK
+    \xrightarrow{\text{SHA-256}} \textit{seed}
+    \xrightarrow{\text{ChaCha20}} w^{(0)}, \ldots, w^{(R-1)}
+    \xrightarrow{\texttt{from\_key}} \Key{0}, \ldots, \Key{R-1}
+\end{equation}
+\namedequation{Round key derivation chain}
+
+\begin{remark}[Effective key size]
+All round keys are a deterministic function of the 256-bit $\textit{seed}$, and the seed is a function
+of $\MK$. The map $K \mapsto \MK$ compresses $2A$ words to $A$ words and $\MK \mapsto \textit{seed}$ to
+256 bits. Key-search resistance is therefore bounded above by approximately $2^{256}$ regardless of the
+key size $K$ (since $A \geq 8$ gives $64A \geq 512$, the limiting factor is precisely $\textit{seed}$).
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{The Encryption Primitive $E_K$}
+\label{sec:engine}
+% ══════════════════════════════════════════════════════════════════════════════
+
+The primitive $E_K \colon \Wd^{H \times W} \to \Wd^{H \times W}$ maps an arbitrary input Grid $X$ to an
+output Grid. It consists of input whitening, $R - 2 = 15$ keyed rounds, and output whitening. The input
+is independent of how it will be used (Section~\ref{sec:ctr} describes one possible mode). Scheme of one
+round $r = 1, \ldots, 15$:
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.6cm,
+  box/.style={draw=BlueMid, fill=BlueLight, rounded corners=4pt,
+              minimum width=5.4cm, minimum height=0.8cm, font=\small\bfseries},
+  arrow/.style={-Stealth, thick, color=BlueDark},
+  label/.style={font=\small\itshape, color=BlueDark}
+]
+\node[box] (xor)    {$\mathbf{B} \leftarrow \mathbf{B} \xor \Key{r}$ \quad (Key Addition)};
+\node[box] (sub)    [below=of xor]    {\textsc{SubCell}$(\mathbf{B},\, r-1)$ \quad (ARX nonlinearity)};
+\node[box] (shift)  [below=of sub]    {\textsc{ShiftRows}$(\mathbf{B},\, \sigma(\Key{r}))$ \quad (horiz.\ diffusion)};
+\node[box] (mix)    [below=of shift]  {\textsc{MixColumns}$(\mathbf{B})$ \quad (vert.\ diffusion)};
+
+\draw[arrow] (xor) -- (sub);
+\draw[arrow] (sub) -- (shift);
+\draw[arrow] (shift) -- (mix);
+
+\node[above=0.4cm of xor, font=\small] {$\mathbf{B}$ (round input)};
+\node[below=0.4cm of mix, font=\small] {$\mathbf{B}$ (round output)};
+\draw[arrow] ([yshift=0.4cm]xor.north) -- (xor.north);
+\draw[arrow] (mix.south) -- ([yshift=-0.4cm]mix.south);
+
+\node[right=0.6cm of xor.east, anchor=west, label] {round key $\Key{r}$};
+\node[right=0.6cm of shift.east, anchor=west, label] {shifts from $\Key{r}$};
+\node[right=0.6cm of mix.east, anchor=west, label] {fixed matrix $M_H$ (keyless)};
+\end{tikzpicture}
+\caption[Structure of one WHY2 round]{Structure of one WHY2 round ($r = 1,\ldots,15$)}
+\label{fig:round}
+\end{figure}
+
+\subsection{Key Addition}
+\label{sec:keyadd}
+
+Bitwise XOR of the Grid with the key:
+\begin{equation}
+  b'_{i,j} \;=\; b_{i,j} \xor k_{i,j}
+  \qquad \text{for } i \in [1,H],\; j \in [1,W]
+\end{equation}
+\namedequation{Key Addition -- XOR of Grid with round key}
+
+\subsection{SubCell -- Nonlinear ARX Substitution}
+\label{sec:subcell}
+
+SubCell is a nonlinear transformation of each 64-bit cell, inspired by the XTEA cipher. The cell
+$x \in \Wd$ is split into two 32-bit halves and processed by a Feistel-like ARX network. The parameter
+$\tau \in \N$ is a round ``tweak'' (in $E_K$ it is $\tau = r - 1$); only its 32 least significant bits
+enter the computation.
+
+\begin{tcolorbox}[algobox, title={SubCell$(\mathbf{B} \in \Wd^{H\times W},\; \tau \in \N)$}]
+\begin{algorithm}[H]
+\For{each cell $x = b_{i,j}$}{
+  $v_0 \leftarrow x \bmod 2^{32}$,\quad $v_1 \leftarrow \floor{x / 2^{32}}$ \Comment*[r]{lower and upper 32 bits}
+  $\textit{sum} \leftarrow 0$\;
+  $v_0 \leftarrow v_0 \xor \tau$ \Comment*[r]{tweak before the loop, on $v_0$}
+  \For{$j \leftarrow 1$ \KwTo $S$ \textup{(i.e.\ 5 iterations)}}{
+    $\textit{sum} \leftarrow \textit{sum} \addT \Delta_{32}$\;
+    $v_0 \leftarrow v_0 \addT \Bigl(\bigl(((v_1 \ll 4) \xor (v_1 \gg 5)) \addT v_1\bigr) \xor \textit{sum}\Bigr)$\;
+    $v_1 \leftarrow v_1 \addT \Bigl(\bigl(((v_0 \ll 4) \xor (v_0 \gg 5)) \addT v_0\bigr) \xor \textit{sum}\Bigr)$\;
+  }
+  $v_1 \leftarrow v_1 \xor \tau$ \Comment*[r]{tweak after the loop, on $v_1$}
+  $b_{i,j} \leftarrow v_1 \cdot 2^{32} + v_0$ \Comment*[r]{$v_0$, $v_1$ are 32-bit}
+}
+\end{algorithm}
+\end{tcolorbox}
+
+Formally (for iteration $j = 1, \ldots, S$, with $\textit{sum}^{(0)} = 0$):
+\begin{align}
+  \mathit{sum}^{(j)} &\;=\; \mathit{sum}^{(j-1)} \addT \Delta_{32} \\
+  v_0^{(j)} &\;=\; v_0^{(j-1)} \addT \Bigl(\bigl(((v_1^{(j-1)} \ll 4) \xor (v_1^{(j-1)} \gg 5)) \addT v_1^{(j-1)}\bigr) \xor \mathit{sum}^{(j)}\Bigr) \\
+  v_1^{(j)} &\;=\; v_1^{(j-1)} \addT \Bigl(\bigl(((v_0^{(j)} \ll 4) \xor (v_0^{(j)} \gg 5)) \addT v_0^{(j)}\bigr) \xor \mathit{sum}^{(j)}\Bigr)
+\end{align}
+
+\begin{remark}
+The expression comes from XTEA: $\ll 4$ and $\gg 5$ are \emph{logical shifts} (not rotations), in 32-bit
+arithmetic. Operator precedence is preserved as in Rust, where $+$ binds more tightly than $\oplus$, so
+the (Rust-written) expression \texttt{((v1 << 4) \^{} (v1 >> 5)) + v1 \^{} sum} is
+$\bigl(((v_1 \ll 4) \xor (v_1 \gg 5)) \add v_1\bigr) \xor \textit{sum}$, not
+$((v_1 \ll 4) \xor (v_1 \gg 5)) \add (v_1 \xor \textit{sum})$.
+\end{remark}
+
+\begin{proposition}[SubCell is a bijection]\label{prop:subcell}
+For every value of $\tau$, SubCell is a bijection $\Wd \to \Wd$ on each cell, and therefore a bijection
+$\Wd^{H \times W} \to \Wd^{H \times W}$.
+\end{proposition}
+\begin{proof}
+Identify a cell with the pair $(v_0, v_1) \in \Z_{2^{32}}^2$. The map consists of the steps
+(i)~$v_0 \mapsto v_0 \xor \tau$, (ii)~$v_0 \mapsto v_0 \addT F(v_1)$, (iii)~$v_1 \mapsto v_1 \addT G(v_0)$,
+and (iv)~$v_1 \mapsto v_1 \xor \tau$, where $F$, $G$ are functions depending only on the other (in the
+given step unchanged) half and on $\textit{sum}$. Each step is a bijection of the pair (inverse: XOR with
+the same $\tau$, or subtraction of the same term, respectively, which can be recomputed from the
+unchanged half), so their composition is also a bijection. Cells are processed independently.
+\end{proof}
+
+\subsection{ShiftRows -- Key-Dependent Row Permutation}
+\label{sec:shiftrows}
+
+ShiftRows cyclically rotates each row of the Grid to the left by a number of positions derived from the
+round key.
+
+\subsubsection{Shifts from the Round Key}
+
+For a key $\Key{} \in \Wd^{H \times W}$ and row $i \in [1, H]$, the \textit{XOR-fold} of the row
+\[
+  h_i \;=\; k_{i,1} \xor k_{i,2} \xor \cdots \xor k_{i,W}
+\]
+is converted to a shift by scaling to the interval $[0, W)$ (upper half of a wide product):
+\begin{equation}
+  \sigma_i(\Key{}) \;=\; \left\lfloor \frac{h_i \cdot W}{2^{64}} \right\rfloor ,
+  \qquad h_i \text{ interpreted as a nonnegative integer } < 2^{64}.
+\end{equation}
+\namedequation{Row shift derived from the round key}
+We have $\sigma_i \in [0, W)$. We denote $\sigma(\Key{}) = (\sigma_1, \ldots, \sigma_H)$.
+
+\subsubsection{Applying the Shifts}
+
+\begin{equation}
+  b'_{i,j} \;=\; b_{i,\; ((j - 1 + \sigma_i) \bmod W) + 1}
+  \qquad \text{for } i \in [1,H],\; j \in [1,W]
+\end{equation}
+\namedequation{Applying row shifts to the Grid}
+It is a permutation of cells within each row. The inverse rotation corresponds to a shift by
+$W - \sigma_i$.
+
+In $E_K$, round $r$ uses the shifts from the same key $\Key{r}$ (not from $\Key{r-1}$).
+
+\subsection{MixColumns -- Column Diffusion}
+\label{sec:mixcolumns}
+
+MixColumns multiplies each column of the Grid by the matrix $M_H$ from Section~\ref{sec:mds} (over $\GF$,
+addition is XOR). The matrix does \emph{not} depend on the key or on the round. An output element of a
+column depends on all $H$ input elements of the same column.
+
+\begin{equation}
+  b'_{i,j} \;=\; \bigoplus_{k=1}^{H} \mu_{i,k} \cdot b_{k,j}
+  \qquad \text{for } i \in [1,H],\; j \in [1,W]
+  \label{eq:mixcols}
+\end{equation}
+\namedequation{Multiplication of a Grid column by the matrix $M_H$}
+
+In matrix form: $(b'_{1,j}, \ldots, b'_{H,j})^{\top} = M_H \cdot (b_{1,j}, \ldots, b_{H,j})^{\top}$.
+By Proposition~\ref{prop:invol}, MixColumns is a bijection and also an \emph{involution}: applying it
+twice is the identity.
+
+\subsection{Definition of $E_K$}
+\label{sec:ekdef}
+
+\begin{tcolorbox}[algobox, title={$E_K(\mathbf{X})$ -- WHY2 encryption primitive}]
+\begin{algorithm}[H]
+\KwIn{Grid $\mathbf{X} \in \Wd^{H\times W}$}
+\KwIn{$\Key{0}, \ldots, \Key{16}$ -- round keys (Section~\ref{sec:roundkeys})}
+\KwOut{Grid $E_K(\mathbf{X}) \in \Wd^{H\times W}$}
+$\mathbf{B} \leftarrow \mathbf{X} \xor \Key{0}$ \Comment*[r]{input whitening}
+\For{$r \leftarrow 1$ \KwTo $R-2$ \textup{(i.e.\ 15 rounds)}}{
+  $\mathbf{B} \leftarrow \mathbf{B} \xor \Key{r}$ \Comment*[r]{Key Addition}
+  $\mathbf{B} \leftarrow \textsc{SubCell}(\mathbf{B},\; r-1)$ \Comment*[r]{ARX}
+  $\mathbf{B} \leftarrow \textsc{ShiftRows}(\mathbf{B},\; \sigma(\Key{r}))$ \Comment*[r]{shifts from $\Key{r}$}
+  $\mathbf{B} \leftarrow \textsc{MixColumns}(\mathbf{B})$ \Comment*[r]{fixed $M_H$}
+}
+\Return{$\mathbf{B} \xor \Key{R-1}$} \Comment*[r]{output whitening}
+\end{algorithm}
+\end{tcolorbox}
+
+\begin{proposition}[$E_K$ is a permutation]
+For any key, $E_K$ is a bijection $\Wd^{H\times W} \to \Wd^{H\times W}$.
+\end{proposition}
+\begin{proof}
+$E_K$ is a composition of XOR with a fixed Grid, SubCell (Proposition~\ref{prop:subcell}), the cell
+permutation ShiftRows, and MixColumns (regular matrix, Proposition~\ref{prop:invol}). Each of these
+transformations is a bijection.
+\end{proof}
+
+\begin{remark}[Design observations]
+(a)~$\Key{0}$ and $\Key{1}$ are added immediately after each other, so they are equivalent to a single
+key $\Key{0} \xor \Key{1}$; input whitening thus does not add an independent mask. (b)~The tweak
+$\tau = r-1 \in [0, 14]$ changes only the four least significant bits of each half of the cell, and in
+the first round ($\tau = 0$) it is the identity. Rounds therefore differ mainly in round keys and shifts.
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Use in CTR Mode}
+\label{sec:ctr}
+% ══════════════════════════════════════════════════════════════════════════════
+
+The encryption primitive from Section~\ref{sec:engine} is a block permutation. WHY2 uses it in the
+reference implementation in \emph{Counter} (CTR) mode; this mode \emph{is not part of the primitive} --
+it is a separate construction that can be replaced by another mode (see the remark at the end of this
+section).
+
+\subsection{Counter}
+
+We interpret a Grid $\mathbf{Y} \in \Wd^{H \times W}$ as a large integer in little-endian format, whose
+$l$-th 64-bit word ($l = 1, \ldots, A$, from least significant) is the cell $y_l = y_{i,j}$ with linear
+index $l = (i-1)W + j$ in row-major order:
+\[
+  \nu(\mathbf{Y}) \;=\; \sum_{l=1}^{A} y_l \cdot 2^{64(l-1)} .
+\]
+For $c \in [0, 2^{64})$, $\mathbf{Y} \add c$ is the Grid corresponding to the number
+$\nu(\mathbf{Y}) + c \bmod 2^{64A}$ (carries propagate between cells).
+
+\subsection{Definition}
+
+The nonce $\Nonce \in \Wd^{H \times W}$ is a public value. The message consists of blocks (Grids)
+$P_0, \ldots, P_{n-1}$; the counter value of block $i$ is $o + i$, where $o \in [0, 2^{64})$ is the
+\emph{offset} (default $0$; used when processing a stream in parts, where $o$ is the number of blocks
+already processed):
+\begin{align}
+  \mathbf{KS}_i &\;=\; E_K\bigl(\Nonce \add ((o + i) \bmod 2^{64})\bigr) \quad \text{(keystream block)}\\
+  C_i &\;=\; P_i \xor \mathbf{KS}_i \quad (i = 0, 1, \ldots, n-1)
+\end{align}
+\namedequation{Keystream and ciphertext in CTR mode}
+Decryption is the same operation: $P_i = C_i \xor \mathbf{KS}_i$.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  block/.style={draw=BlueDark, fill=BlueLight, rounded corners=3pt,
+                minimum width=2.4cm, minimum height=0.7cm, font=\footnotesize},
+  pblock/.style={draw=BlueDark, fill=BlueLight, rounded corners=3pt,
+                 minimum width=1.2cm, minimum height=0.7cm, font=\footnotesize},
+  xorcirc/.style={draw=BlueDark, circle, fill=white, minimum size=0.5cm, inner sep=0pt, font=\bfseries},
+  arrow/.style={-Stealth, thick, color=BlueDark}
+]
+
+\foreach \idx/\x in {0/0, 1/4.2, 2/8.4}{
+  \node[block]   (nonce\idx) at (\x, 3) {$\Nonce \add (o + \idx)$};
+  \node[block]   (ek\idx)    at (\x, 1.8) {$E_K(\cdot)$};
+  \node[xorcirc] (xor\idx)   at (\x, 0.6) {$\xor$};
+  \node[pblock]  (p\idx)     [left=0.6cm of xor\idx] {$P_{\idx}$};
+  \node[block]   (c\idx)     at (\x, -0.6) {$C_{\idx}$};
+
+  \draw[arrow] (nonce\idx) -- (ek\idx);
+  \draw[arrow] (ek\idx) -- (xor\idx);
+  \draw[arrow] (p\idx) -- (xor\idx);
+  \draw[arrow] (xor\idx) -- (c\idx);
+}
+
+\node[font=\Large, color=BlueDark] at (11.2, 0.6) {\ldots};
+
+\end{tikzpicture}
+\caption[CTR mode]{CTR mode with the primitive $E_K$. Keystream blocks are independent of one another,
+and can therefore be computed in parallel.}
+\label{fig:ctr}
+\end{figure}
+
+\subsection{Last Incomplete Block}
+
+If the last block is shorter than $A$ words, it is padded with zero words during one-shot encryption and
+the output is a full block. The streaming interface of the implementation (Appendix~\ref{app:impl}), on
+the other hand, XORs the remaining words with the \emph{truncated} keystream and returns exactly as many
+words as were on input.
+
+\needspace{0.30\textheight}
+\subsection{Mode Requirements}
+
+\begin{assumption}[Nonce uniqueness]\label{as:nonce}
+The pair (key, counter range $[o, o+n)$ together with $\Nonce$) must not repeat.
+Reusing $\Nonce$ with the same key and overlapping counters leads to
+\[
+  C_i \xor C'_i \;=\; P_i \xor P'_i \quad (\forall i)
+\]
+and completely reveals the XOR of the plaintexts. The nonce is transmitted in the clear; it need not be
+secret. The counter is 64-bit, so a single nonce can process at most $2^{64}$ blocks.
+\end{assumption}
+
+\begin{remark}[Other modes]
+The primitive $E_K$ can be used in any mode requiring a block permutation of block size $64A$ bits.
+Modes hardwired to another block size -- for example GCM, whose authentication function GHASH works over
+$\F_{2^{128}}$ and assumes a 128-bit block -- cannot be used directly with WHY2. The authentication
+described in Section~\ref{sec:auth} can conversely be used with any mode.
+\end{remark}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Authenticated Encryption (Encrypt-then-MAC)}
+\label{sec:auth}
+% ══════════════════════════════════════════════════════════════════════════════
+
+CTR alone provides only confidentiality. The optional \texttt{auth} module adds integrity and
+authenticity using the Encrypt-then-MAC scheme with HMAC-SHA256. It is a separate construction on top of
+the output of any encryption.
+
+\subsection{Authentication}
+
+\begin{equation}
+  T \;=\; \mathrm{HMAC\text{-}SHA256}\bigl(K_{\mathrm{mac}},\;\BE(\Nonce) \concat \BE(C_0) \concat \cdots \concat \BE(C_{n-1})\bigr)
+\end{equation}
+\namedequation{Computation of the HMAC-SHA256 authentication tag}
+where $K_{\mathrm{mac}} \in \{0,1\}^{256}$ and $\BE(\cdot)$ is the serialization defined in Section~2.
+
+The binary format of an authenticated packet (network / file):
+\[
+  \underbrace{T}_{\text{32 B}}
+  \concat
+  \underbrace{\BE(\Nonce)}_{\text{$8A$ B}}
+  \concat
+  \underbrace{\BE(C_0) \concat \cdots \concat \BE(C_{n-1})}_{\text{$8An$ B}}
+\]
+When loading, input shorter than $32 + 8A$ bytes is rejected, as is input whose length after subtracting
+the tag is not a multiple of $8A$.
+
+\needspace{0.34\textheight}
+\subsection{Verification}
+
+The receiver recomputes $T'$ from the same data and compares it with the received $T$ \emph{in constant
+time}.
+
+\begin{tcolorbox}[warnbox]
+\textbf{Critical requirements for secure use:}
+\begin{enumerate}
+  \item $K_{\mathrm{enc}}$ and $K_{\mathrm{mac}}$ \textbf{must be independent}: generated independently,
+        or derived from different KDF branches (e.g.\ HKDF-Expand with different info fields).
+        Using the same key for both undermines the security of the scheme.
+  \item Verification \textbf{must} be performed \emph{before} decryption. If $T' \neq T$, the data is
+        discarded without further processing.
+  \item The nonce is included in the HMAC input, which protects against its manipulation.
+\end{enumerate}
+\end{tcolorbox}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\needspace{0.34\textheight}
+\section{Security Properties and Assumptions}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\subsection{Properties}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Property} & \textbf{Description} \\
+\midrule
+Permutation & $E_K$ is a bijection for every key (Section~\ref{sec:ekdef}); SubCell is a bijection
+            (Proposition~\ref{prop:subcell}), MixColumns is regular (Proposition~\ref{prop:invol}). \\
+Column diffusion & MixColumns has branch number $H+1$ (Section~\ref{sec:mds}), which is the maximum
+            for an $H \times H$ matrix. \\
+Nonlinearity & SubCell (ARX), no lookup table $\Rightarrow$ resistance to cache-timing attacks. \\
+Key derivation & Round keys are a function of a 256-bit seed (Section~\ref{sec:roundkeys}). \\
+Avalanche effect & The design aims for approximately $50\,\%$ Hamming distance for a 1-bit change in
+            input or key; however, the current one-shot tests are affected by a fresh random nonce for
+            each call (Appendix~\ref{app:tests}), so they are not proof of the primitive's diffusion. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Security Assumptions}
+
+\begin{assumption}
+The key $K$ is uniformly random and secret.
+\end{assumption}
+
+\begin{assumption}
+Parameters $H, W$ are consistent throughout the entire lifetime of a key (encryption and decryption).
+\end{assumption}
+
+Assumptions concerning the nonce and counter are part of the mode (Assumption~\ref{as:nonce}); assumptions
+concerning MAC keys are part of Section~\ref{sec:auth}.
+
+\needspace{0.62\textheight}
+\subsection{Open Cryptographic Questions}
+\label{sec:open}
+
+The following points \textbf{have not been formally analyzed} and are a challenge for cryptographic
+evaluation:
+
+\begin{tcolorbox}[warnbox]
+\begin{enumerate}
+  \item \textbf{Number of rounds ($R-2 = 15$):} Is it sufficient for resistance to differential and linear
+        cryptanalysis? A lower bound on the number of active ARX cells after $r$ rounds has not been
+        derived; the branch number of MixColumns concerns only one layer and ShiftRows is key-dependent.
+
+  \item \textbf{$S = 5$ ARX iterations in SubCell:} XTEA uses 64 iterations (32 cycles). WHY2 compensates
+        for this difference with 15 repetitions of SubCell, but the sufficiency of the combination
+        $S = 5$, $R - 2 = 15$ has not been formally verified.
+
+  \item \label{oq:W} \textbf{Dependence on $W$:} The number of rounds is fixed, but inter-column diffusion
+        depends only on ShiftRows. Heuristically, approximately $\lceil \log_H W \rceil$ rounds suffice
+        for the influence of one cell to be able to reach all columns; however, this is only a necessary
+        condition for reachability, not a security estimate. The behavior for large $W$ (e.g.\ $W > 16$)
+        has not been analyzed (and $W = 1$ is rejected by the implementation).
+
+  \item \textbf{Slide and related-key attacks:} Rounds differ in round keys, shifts, and low bits of the
+        tweak; a formal analysis of these attacks has not been performed.
+
+  \item \textbf{Input whitening:} $\Key{0}$ is combined with $\Key{1}$ into a single key (remark in
+        Section~\ref{sec:ekdef}). Its contribution has not been analyzed.
+
+  \item \textbf{Hardware side channels:} ARX eliminates cache timing, but power analysis and EM
+        side-channels on a physical device have not been studied.
+\end{enumerate}
+\end{tcolorbox}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\needspace{0.6\textheight}
+\section{Overview of the Whole Cipher -- Summary}
+% ══════════════════════════════════════════════════════════════════════════════
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=BlueDark, fill=BlueLight, rounded corners=4pt, align=center,
+              font=\footnotesize, minimum height=0.8cm, text width=4.8cm},
+  key/.style={draw=BlueMid, fill=white, rounded corners=4pt, align=center,
+              font=\footnotesize, minimum height=0.8cm, text width=4.8cm},
+  wide/.style={draw=AlertRed, fill=white, rounded corners=5pt, align=center,
+               font=\footnotesize, minimum height=1.1cm, text width=9.6cm},
+  xorcirc/.style={draw=BlueDark, circle, fill=white, minimum size=0.55cm, inner sep=0pt, font=\bfseries},
+  arrow/.style={-Stealth, thick, color=BlueDark}
+]
+
+% left column: key
+\node[key] (k)  at (0,0)    {Key $K \in \Wd^{2A}$};
+\node[key] (km) at (0,-1.4) {\texttt{from\_key} $\to$ master Grid $\MK$};
+\node[key] (rk) at (0,-3.0) {SHA-256$(\BE(\MK))$ $\to$ ChaCha20 \\ $\to \Key{0}, \ldots, \Key{16}$};
+
+% right column: counter
+\node[key] (n)   at (6.6,0)    {Nonce $\Nonce$ and block number $i$};
+\node[box] (cnt) at (6.6,-1.4) {$\Nonce \add ((o + i) \bmod 2^{64})$};
+
+% primitive
+\node[wide] (ek) at (3.3,-4.9)
+  {$E_K$: $\mathbf{B} \xor \Key{0}$; 15$\times$ (Key Addition $\to$ SubCell $\to$ ShiftRows $\to$ MixColumns);
+   $\xor\, \Key{16}$};
+
+\node[box] (ks) at (3.3,-6.4) {keystream $\mathbf{KS}_i$};
+\node[xorcirc] (x) at (3.3,-7.6) {$\xor$};
+\node[box, text width=2.2cm] (p) at (-0.4,-7.6) {$P_i$};
+\node[box] (c) at (3.3,-8.8) {$C_i$};
+\node[box, fill=WarnBg, draw=WarnBorder, text width=9.6cm] (h) at (3.3,-10.2)
+  {\textsc{(optional)} HMAC-SHA256$(K_{\mathrm{mac}},\; \BE(\Nonce) \concat \BE(C_0) \concat \cdots)$};
+
+\draw[arrow] (k) -- (km);
+\draw[arrow] (km) -- (rk);
+\draw[arrow] (n) -- (cnt);
+\draw[arrow] (rk.south) -- (ek.north -| rk.south);
+\draw[arrow] (cnt.south) -- (ek.north -| cnt.south);
+\draw[arrow] (ek) -- (ks);
+\draw[arrow] (ks) -- (x);
+\draw[arrow] (p) -- (x);
+\draw[arrow] (x) -- (c);
+\draw[arrow] (c) -- (h);
+
+\end{tikzpicture}
+\caption{Complete WHY2/REX pipeline in CTR mode}
+\label{fig:pipeline}
+\end{figure}
+
+\subsection*{Brief Summary of Parameters}
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Category} & \textbf{Parameter} & \textbf{Value} \\
+\midrule
+\multirow{3}{*}{Optional (compile-time)} & Number of rows $H$ & $\{4, 8, 16\}$, default 8 \\
+ & Number of columns $W$ & $W \geq 2$, default 8 \\
+ & Block size & $8 \cdot H \cdot W$ bytes \\
+\midrule
+\multirow{4}{*}{Fixed constants} & Number of round keys $R$ & 17 (15 keyed rounds) \\
+ & SubCell iterations $S$ & 5 \\
+ & $\Delta_{32}$ & \texttt{0x9E3779B9} \\
+ & Field & $\F_2[x]/(x^{64} + x^4 + x^3 + x + 1)$ \\
+\midrule
+\multirow{4}{*}{Key material} & Key $K$ & $2A$ words ($128A$ bytes) \\
+ & Master Grid $\MK$ & Grid $H \times W$ (\texttt{from\_key}) \\
+ & Round keys & $17 \times$ Grid $H \times W$ (SHA-256 + ChaCha20) \\
+ & MAC key & 32 bytes (independent) \\
+\midrule
+\multirow{3}{*}{Mode and authentication} & Mode & CTR (nonce $=$ Grid, 64-bit counter) \\
+ & Authentication & Encrypt-then-MAC (HMAC-SHA256) \\
+ & Tag & 32 bytes, constant-time verification \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\appendix
+\section{Implementation Notes}
+\label{app:impl}
+% ══════════════════════════════════════════════════════════════════════════════
+
+This appendix summarizes properties of the reference implementation (Rust, crate \texttt{why2}, version
+1.6.0) that are not part of the cipher specification. Another implementation may choose differently, as
+long as it produces the same outputs.
+
+\subsection{Key and Nonce Generation}
+\label{app:keygen}
+
+The reference implementation generates the key from a system CSPRNG (\texttt{SysRng}): a 32-byte seed
+initializes \texttt{ChaCha20Rng}, from which $2A$ words are drawn. The nonce is generated by the same
+mechanism and the \texttt{from\_key} transformation:
+$\Nonce \leftarrow \texttt{from\_key}(\texttt{generate\_key}())$.
+Temporary material is overwritten with zeros after use (crate \texttt{zeroize}); in this version this
+also includes \texttt{Grid} (implements \texttt{ZeroizeOnDrop}) and precomputed row shifts.
+
+Words from the \texttt{ChaCha20Rng} stream (both when deriving round keys and when generating the key)
+are read by the implementation by calling \texttt{fill} on an array of \texttt{i64}; the \texttt{rand}
+library normalizes byte order to little-endian on all platforms (swapping values on big-endian machines),
+so this is a property of the \texttt{rand} library, not of the specification.
+
+\subsection{Text Encoding}
+
+The text interface encodes each Unicode code point as a 32-bit number and packs a pair of characters into
+one 64-bit word: the first character forms the upper 32 bits, the second character the lower 32 bits (in
+big-endian word notation, the first character therefore lies in bytes 0--3 and the second in bytes 4--7).
+A terminator \texttt{u32::MAX}, which is not a valid code point, is appended after the sequence of
+characters; if the resulting number of 32-bit units is odd, a zero unit is appended. Decoding proceeds
+from the upper half of the word to the lower, processing ends at the terminator \texttt{u32::MAX}, the
+character U+0000 is preserved, and padding after the terminator is ignored. A missing terminator or an
+invalid code point leads to the error \texttt{GridError::InvalidUnicode} without revealing the value. The
+cipher specification works with a sequence of words, or bits, and does not deal with this encoding.
+
+\subsection{Data Structures}
+
+\texttt{EncryptedData} contains the blocks $C_i$, the nonce, and a field \texttt{key} holding the
+\emph{master Grid} $\MK$ (not the raw key $K$); the field serves as an aid for the
+encryption/decryption cycle and is not used for serialization or transmission. \texttt{AuthenticatedData}
+is the sender-side structure carrying the 32-byte tag and \texttt{EncryptedData}. When loading bytes, the
+receiver-side \texttt{AuthenticatedPacket} is created, which carries only the tag, the nonce, and the
+ciphertext blocks (no key); \texttt{AuthenticatedPacket::open} first verifies the tag and only then
+attaches the key passed by the caller. \texttt{DecryptedData} returns full Grids (the output is padded
+with zeros to a full block).
+
+\subsection{SIMD and Runtime Branching}
+
+SubCell and MixColumns process four 64-bit cells (one 256-bit register) at once. On x86-64, AVX2
+availability is detected at runtime and the variant with intrinsics is selected; otherwise the portable
+variant is used. Thanks to this, even a binary built for the baseline \texttt{x86-64} target is
+vectorized. Multiplication in $\GF$ uses exclusively shifts and XOR (\texttt{xtime}), without
+carry-less multiply instructions.
+
+\subsection{Constant Time}
+
+The Cargo feature \texttt{constant-time} (enabled \emph{by default}) uses the \texttt{subtle} crate.
+ShiftRows is implemented in it by a masked barrel shifter, without branching on the secret shift;
+computation of shifts (multiplication with the upper half) is constant in all configurations. ARX and
+XOR/shifts in MixColumns are branchless and table-free. With the \texttt{constant-time} feature enabled,
+the counter increment runs in constant time (it always traverses the entire Grid); according to a review
+note, this is not necessary because the nonce and counter are public. MAC comparison is in constant time.
+
+\subsection{Parallelism and Streaming Interface}
+
+Keystream blocks are independent, so \texttt{apply\_ctr} computes them in parallel (Rayon work-stealing
+threadpool). For short batches (fewer than $4$ blocks), the computation is performed on the current
+thread because the threadpool overhead exceeds the cost of one block. The shifts $\sigma(\Key{t})$
+depend only on the round keys, so during stream processing they are computed once when \texttt{RexStream}
+is created. \texttt{RexStream} maintains a global block counter (offset $o$ from Section~\ref{sec:ctr}),
+buffers an incomplete block, and in \texttt{finalize} processes it with the truncated keystream.
+
+\subsection{Test Suite}
+\label{app:tests}
+
+The implementation contains automated tests (run in the CI pipeline with \texttt{--release}):
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+\textbf{Test} & \textbf{Description and success criterion} \\
+\midrule
+\texttt{encrypt\_decrypt} &
+  Round-trip test on three input sizes (small, medium, large).
+  Criterion: \texttt{plaintext == decrypt(encrypt(plaintext))}. \\[4pt]
+\texttt{verify\_multi\_grid\_overflow} &
+  A large input must be split into $\geq 3$ Grids. Verifies correct division of data into blocks. \\[4pt]
+\texttt{test\_input\_diffusion} &
+  Avalanche effect test: for each input bit, 1 bit is flipped and the Hamming distance of the output
+  is measured. Criterion: average diffusion $d \in (40\,\%, 60\,\%)$.
+  Note: each call to \texttt{encrypt} generates a new nonce, so the test does not measure the diffusion
+  of the primitive under a fixed nonce. \\[4pt]
+\texttt{test\_key\_diffusion} &
+  Same as the previous test, but key bits are flipped. Criterion: $d \in (40\,\%, 60\,\%)$;
+  the same note about a new nonce for each call applies. \\[4pt]
+\texttt{test\_auth\_tamper\_resistance} &
+  Verifies that HMAC detects: (a) a bit flip in the ciphertext, (b) a nonce change,
+  (c) an HMAC tag change. Criterion: verification must fail in every case. \\[4pt]
+\texttt{test\_ciphertext\_entropy} &
+  Shannon entropy of the ciphertext for a low-entropy input (10,000$\times$ character \texttt{'A'}).
+  Criterion: $H_{\mathrm{Shannon}} > 7.95$ bits/byte (the maximum is 8). \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The suite further contains regression and integration tests for the row shift schedule, string encoding
+and binary lengths, nonce range independence, Grid dimension management, memory zeroization, the
+streaming interface, and \texttt{AuthenticatedPacket} packets.
+
+Shannon entropy is defined as:
+\begin{equation}
+  H \;=\; -\sum_{b=0}^{255} p_b \log_2 p_b
+  \qquad \text{where } p_b = \frac{\text{number of occurrences of byte } b}{\text{total number of bytes}}
+\end{equation}
+\namedequation{Definition of Shannon entropy}
+
+\enlargethispage{1.5\baselineskip}
+\vspace{1em}
+\noindent\rule{\linewidth}{0.4pt}\\[0.3em]
+{\small\itshape
+Document compiled from analysis of WHY2 source code v1.6.0. \\
+Repository: \url{https://git.satan.red/ENGO150/WHY2}
+}
+
+\end{document}
