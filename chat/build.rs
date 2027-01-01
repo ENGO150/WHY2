@@ -1,6 +1,6 @@
 /*
 This is part of WHY2
-Copyright (C) 2022-2026 Václav Šmejkal
+Copyright (C) 2022-2027 Václav Šmejkal
 
 This program is free software: you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
@@ -80,7 +80,7 @@ fn windows_resources()
     resource.set("InternalName", binary);
     resource.set("OriginalFilename", binary);
     resource.set("CompanyName", "Václav Šmejkal");
-    resource.set("LegalCopyright", "Copyright (C) 2022-2026 Václav Šmejkal - GPL-3.0-only");
+    resource.set("LegalCopyright", "Copyright (C) 2022-2027 Václav Šmejkal - GPL-3.0-only");
     resource.set("Comments", "https://why2.satan.red");
 
     //NON-FATAL: A MISSING RESOURCE COMPILER MUST NOT BREAK THE BUILD
